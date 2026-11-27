@@ -47,7 +47,7 @@ export type ResultadoRepository = {
 export type InfluenciaDoDesenho = {
   /** Parte do peso total do escore que veio deste desenho, de 0 a 1. */
   parteDoPeso: number;
-  /** Para que lado o desenho puxou o escore. */
+  /** Para que lado o desenho pesou no escore. */
   puxaPara: 'ccl' | 'sem-ccl';
 };
 
@@ -148,7 +148,7 @@ export function montarResultado(exame: ExameComDesenhos): ResultadoDoExame {
         titulo,
         imagem: gravado ? pngParaDataUri(gravado.imagemPng) : null,
         influencia: porDesenho[tipo] ?? null,
-        mapa: model && tracado ? montarMapaDoDesenho(model.maps[tipo], tracado) : null,
+        mapa: model && tracado ? montarMapaDoDesenho(model.maps[tipo], tracado, tipo) : null,
       };
     }),
   };

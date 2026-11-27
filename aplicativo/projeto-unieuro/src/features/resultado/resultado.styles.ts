@@ -6,7 +6,8 @@ import { FontFamilies, type ThemeColors } from '@/constants/theme';
 export const ALTURA_DESENHO = 260;
 
 /**
- * Cores de "puxou para CCL" e "puxou para sem CCL", iguais no mapa, na legenda e na barra de peso.
+ * Cores de "pesou para CCL" e "pesou para sem indício de CCL", iguais no mapa, na legenda e na
+ * barra de peso.
  * São mais vivas que as do tema porque a mancha do mapa é translúcida e desfocada e perderia a cor
  * sobre o fundo branco.
  */

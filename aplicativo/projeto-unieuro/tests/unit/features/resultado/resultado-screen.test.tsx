@@ -268,11 +268,11 @@ describe('Cenário: resultado do modelo no tablet (#12)', () => {
     renderizar({ resultado: montarResultado(COM_MODELO) });
 
     expect(screen.getAllByText(PESO_NO_ESCORE)).toHaveLength(3);
-    expect(screen.getByText('25 % do peso · puxou o escore para CCL')).toBeOnTheScreen();
-    expect(screen.getByText('25 % do peso · puxou o escore para sem CCL')).toBeOnTheScreen();
-    expect(screen.getByText('50 % do peso · puxou o escore para CCL')).toBeOnTheScreen();
+    expect(screen.getByText('25 % do peso · pesou para CCL')).toBeOnTheScreen();
+    expect(screen.getByText('25 % do peso · pesou para sem indício de CCL')).toBeOnTheScreen();
+    expect(screen.getByText('50 % do peso · pesou para CCL')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText('Peso do relógio no escore: 25 %, puxou o escore para CCL'),
+      screen.getByLabelText('Peso do relógio no escore: 25 %, pesou para CCL'),
     ).toBeOnTheScreen();
   });
 
@@ -314,18 +314,33 @@ describe('Cenário: resultado completo, com onde cada desenho pesou (#14)', () =
     },
     traces: { relogio: traco, cubo: traco, trilhas: traco },
   };
-  const DESTAQUE =
-    'O trecho que mais puxou o escore para CCL fica na parte de cima, à esquerda do desenho.';
+  // A mesma célula do mapa, dita nos termos de cada desenho.
+  const NO_RELOGIO = 'A região que mais pesou para CCL fica perto do 11 do relógio.';
+  const NAS_TRILHAS = 'A região que mais pesou para CCL fica perto do círculo 5 das trilhas.';
 
   it('mostra sobre o desenho onde ele pesou, com a posição em texto', () => {
     renderizar({ resultado: montarResultado(COM_MAPA) });
 
     expect(screen.getAllByText(ONDE_PESOU)).toHaveLength(2);
-    expect(screen.getAllByText(DESTAQUE)).toHaveLength(2);
-    expect(screen.getByLabelText(`Desenho: Relógio. ${DESTAQUE}`)).toBeOnTheScreen();
+    expect(screen.getByText(NO_RELOGIO)).toBeOnTheScreen();
+    expect(screen.getByText(NAS_TRILHAS)).toBeOnTheScreen();
+    expect(screen.getByLabelText(`Desenho: Relógio. ${NO_RELOGIO}`)).toBeOnTheScreen();
     // O cubo tem o mapa todo zero: fica só a imagem e o peso no escore.
     expect(screen.getByLabelText('Desenho: Cubo')).toBeOnTheScreen();
     expect(screen.getAllByText(PESO_NO_ESCORE)).toHaveLength(3);
+  });
+
+  it('Cenário: linguagem clínica: as explicações usam os termos do desenho, sem jargão do modelo', () => {
+    renderizar({ resultado: montarResultado(COM_MAPA) });
+
+    // A posição vem em termos do próprio desenho: a hora no relógio e o círculo nas trilhas.
+    expect(screen.getByText(/perto do 11 do relógio/)).toBeOnTheScreen();
+    expect(screen.getByText(/perto do círculo 5 das trilhas/)).toBeOnTheScreen();
+    expect(screen.getAllByText(/pesou para (CCL|sem indício de CCL)/).length).toBeGreaterThan(0);
+    // Nenhum texto da tela fala como o modelo: grade, célula, oclusão, logit ou "puxou".
+    expect(
+      screen.queryAllByText(/puxou|oclus|logit|contribui|classificador|célula|grade|trecho/i),
+    ).toHaveLength(0);
   });
 
   it('sem o traçado, o desenho aparece sem o mapa', () => {

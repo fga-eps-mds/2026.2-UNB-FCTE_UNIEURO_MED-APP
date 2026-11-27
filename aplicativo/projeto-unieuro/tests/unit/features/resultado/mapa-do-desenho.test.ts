@@ -31,7 +31,7 @@ function mapaCom(valores: Record<number, number>): Float32Array {
 
 describe('mapa sobre o desenho (#14)', () => {
   it('leva cada região do quadro do modelo para a imagem do desenho, com o lado que ela puxou', () => {
-    const mapa = montarMapaDoDesenho(mapaCom({ 9: 2, 54: -1, 0: 0.1 }), tracado());
+    const mapa = montarMapaDoDesenho(mapaCom({ 9: 2, 54: -1, 0: 0.1 }), tracado(), 'cubo');
 
     expect(mapa?.proporcao).toBeCloseTo(960 / 600);
     expect(mapa?.regioes).toHaveLength(2);
@@ -46,28 +46,19 @@ describe('mapa sobre o desenho (#14)', () => {
   });
 
   it('a região de efeito pequeno fica sem destaque', () => {
-    const mapa = montarMapaDoDesenho(mapaCom({ 9: 4, 10: 0.9 }), tracado());
+    const mapa = montarMapaDoDesenho(mapaCom({ 9: 4, 10: 0.9 }), tracado(), 'cubo');
 
     expect(mapa?.regioes).toHaveLength(1);
   });
 
   it.each([
-    [
-      { 9: 2 },
-      'O trecho que mais puxou o escore para CCL fica na parte de cima, à esquerda do desenho.',
-    ],
-    [{ 27: -3, 9: 1 }, 'O trecho que mais puxou o escore para sem CCL fica no centro do desenho.'],
-    [
-      { 62: 1 },
-      'O trecho que mais puxou o escore para CCL fica na parte de baixo, à direita do desenho.',
-    ],
-    [
-      { 4: 1 },
-      'O trecho que mais puxou o escore para CCL fica na parte de cima, no centro do desenho.',
-    ],
-    [{ 31: 1 }, 'O trecho que mais puxou o escore para CCL fica no meio, à direita do desenho.'],
-  ])('descreve onde fica a região de maior efeito (%j)', (valores, destaque) => {
-    expect(montarMapaDoDesenho(mapaCom(valores), tracado())?.destaque).toBe(destaque);
+    [{ 9: 2 }, 'A região que mais pesou para CCL fica na parte de cima, à esquerda do cubo.'],
+    [{ 27: -3, 9: 1 }, 'A região que mais pesou para sem indício de CCL fica no centro do cubo.'],
+    [{ 62: 1 }, 'A região que mais pesou para CCL fica na parte de baixo, à direita do cubo.'],
+    [{ 4: 1 }, 'A região que mais pesou para CCL fica na parte de cima do cubo.'],
+    [{ 31: 1 }, 'A região que mais pesou para CCL fica no meio do cubo, à direita.'],
+  ])('no cubo, descreve a posição da região de maior efeito (%j)', (valores, destaque) => {
+    expect(montarMapaDoDesenho(mapaCom(valores), tracado(), 'cubo')?.destaque).toBe(destaque);
   });
 
   it('a região que passa da borda da imagem fica cortada na borda', () => {
@@ -76,7 +67,7 @@ describe('mapa sobre o desenho (#14)', () => {
       { tipo: 'ponto', ordem: 2, instante: 16, x: 223, y: 223, ponteiro: 'caneta' },
     ];
 
-    const [regiao] = montarMapaDoDesenho(mapaCom({ 0: 1 }), tracado(naBorda))!.regioes;
+    const [regiao] = montarMapaDoDesenho(mapaCom({ 0: 1 }), tracado(naBorda), 'cubo')!.regioes;
 
     expect(regiao.esquerda).toBe(0);
     expect(regiao.topo).toBe(0);
@@ -90,8 +81,8 @@ describe('mapa sobre o desenho (#14)', () => {
       { tipo: 'desfazer', ordem: 6, instante: 70 },
     ];
 
-    expect(montarMapaDoDesenho(mapaCom({ 9: 2 }), tracado(comDesfeito))).toEqual(
-      montarMapaDoDesenho(mapaCom({ 9: 2 }), tracado()),
+    expect(montarMapaDoDesenho(mapaCom({ 9: 2 }), tracado(comDesfeito), 'cubo')).toEqual(
+      montarMapaDoDesenho(mapaCom({ 9: 2 }), tracado(), 'cubo'),
     );
   });
 
@@ -100,6 +91,47 @@ describe('mapa sobre o desenho (#14)', () => {
     ['com o mapa todo zero', mapaCom({}), []],
     ['com o mapa fora da grade', new Float32Array(10).fill(1), []],
   ] as const)('não mostra mapa %s', (_caso, mapa, eventosExtras) => {
-    expect(montarMapaDoDesenho(mapa, tracado([...QUADRADO, ...eventosExtras]))).toBeNull();
+    expect(montarMapaDoDesenho(mapa, tracado([...QUADRADO, ...eventosExtras]), 'cubo')).toBeNull();
+  });
+
+  // Cenário "linguagem clínica" (#14): a posição em termos de cada desenho, e não da grade.
+  describe('no relógio, diz a hora do mostrador mais próxima', () => {
+    it.each([
+      [4, 'perto do 12 do relógio'],
+      [7, 'perto do 2 do relógio'],
+      [31, 'perto do 3 do relógio'],
+      [59, 'perto do 6 do relógio'],
+      [32, 'perto do 9 do relógio'],
+      [27, 'no centro do relógio, onde ficam os ponteiros'],
+      [36, 'no centro do relógio, onde ficam os ponteiros'],
+    ])('a célula %i fica %s', (celula, onde) => {
+      expect(montarMapaDoDesenho(mapaCom({ [celula]: 1 }), tracado(), 'relogio')?.destaque).toBe(
+        `A região que mais pesou para CCL fica ${onde}.`,
+      );
+    });
+  });
+
+  describe('nas trilhas, diz o círculo mais próximo', () => {
+    // O traço ocupa o quadro inteiro: cada célula da grade cai sobre um trecho conhecido dele.
+    const QUADRO_INTEIRO: EventoTracado[] = [
+      { tipo: 'inicio', ordem: 1, instante: 0, x: 0, y: 0, ponteiro: 'dedo' },
+      { tipo: 'ponto', ordem: 2, instante: 16, x: 960, y: 600, ponteiro: 'dedo' },
+    ];
+
+    it.each([
+      [51, 'C'],
+      [12, 'A'],
+      [27, '1'],
+    ])('a célula %i fica perto do círculo %s', (celula, rotulo) => {
+      const mapa = montarMapaDoDesenho(
+        mapaCom({ [celula]: -1 }),
+        tracado(QUADRO_INTEIRO),
+        'trilhas',
+      );
+
+      expect(mapa?.destaque).toBe(
+        `A região que mais pesou para sem indício de CCL fica perto do círculo ${rotulo} das trilhas.`,
+      );
+    });
   });
 });
