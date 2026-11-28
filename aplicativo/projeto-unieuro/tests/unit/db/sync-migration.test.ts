@@ -7,7 +7,7 @@ import { migrate } from '@/db/database';
 import { formatHlc, parseHlc } from '@/db/hlc';
 import { createProfessionalRepository } from '@/db/professional-repository';
 import { MIGRATIONS, SCHEMA_VERSION } from '@/db/schema';
-import { SCHEMA_V10 } from '@/db/sync-migration';
+import { SCHEMA_V14 } from '@/db/sync-migration';
 
 import { createTempDatabase, type TempDatabase } from '../../test-support/real-sqlite';
 import { webCryptoAesGcm } from '../../test-support/web-crypto-aes-gcm';
@@ -77,10 +77,10 @@ const stampOf = (table: string, where = '1 = 1', params: (string | number)[] = [
     origem_seq: number;
   }>(`SELECT uuid, versao_hlc, origem_id, origem_seq FROM ${table} WHERE ${where}`, params);
 
-describe('versão 10', () => {
+describe('versão 14', () => {
   it('é o último passo da lista e cria as tabelas de controle', async () => {
-    expect(MIGRATIONS[9]).toBe(SCHEMA_V10);
-    expect(SCHEMA_VERSION).toBe(10);
+    expect(MIGRATIONS[13]).toBe(SCHEMA_V14);
+    expect(SCHEMA_VERSION).toBe(14);
     const tables = await database.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
@@ -313,7 +313,17 @@ describe('avaliação finalizada', () => {
     return { id, taskId };
   }
 
-  it.each(['concluida', 'interrompida', 'cancelada'])(
+  it('a avaliação interrompida pode ser retomada, porque ainda não é final (#25)', async () => {
+    const { id } = await finishedAttendance('interrompida');
+
+    await database.runAsync("UPDATE avaliacao SET estado = 'em_andamento' WHERE id = ?", [id]);
+
+    await expect(database.getFirstAsync('SELECT estado FROM avaliacao')).resolves.toEqual({
+      estado: 'em_andamento',
+    });
+  });
+
+  it.each(['concluida', 'cancelada'])(
     'a avaliação %s não muda de estado, de data, de profissional nem de paciente',
     async (estado) => {
       await finishedAttendance(estado);

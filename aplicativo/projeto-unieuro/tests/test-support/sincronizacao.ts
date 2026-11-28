@@ -138,6 +138,8 @@ export async function finalizar(
         { tipo: 'desfazer', ordem: 3, instante: 900 },
       ],
       imagemPng: new Uint8Array([137, 80, 78, 71, index]),
+      // O estado final é gravado logo abaixo, como no fluxo de cada desfecho.
+      encerraExame: false,
     });
   }
   await tablet.database.runAsync('UPDATE avaliacao SET estado = ? WHERE id = ?', [
@@ -259,7 +261,7 @@ export async function aplicarDireto(para: TabletSincronizavel, json: string) {
  */
 export async function estado(tablet: TabletSincronizavel) {
   const { database } = tablet;
-  const finalizada = "a.estado IN ('concluida', 'interrompida', 'cancelada')";
+  const finalizada = "a.estado IN ('concluida', 'cancelada')";
   return {
     profissionais: await database.getAllAsync(
       `SELECT uuid, nome, email, crm_numero, uf_crm, senha_hash, criacao, last_update, ativo, desativacao,

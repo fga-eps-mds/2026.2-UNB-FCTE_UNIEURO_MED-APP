@@ -594,7 +594,7 @@ describe('avaliação só vai inteira', () => {
     await expect(total(tabletB, 'desenho')).resolves.toBe(3);
   });
 
-  it('a avaliação interrompida e a cancelada também viajam, com o que tiverem', async () => {
+  it('a cancelada também viaja, e a interrompida fica no tablet porque pode ser retomada', async () => {
     const [tabletA, tabletB] = await tablets(2);
     const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
     await atender(tabletA, ana, JOSE, { desfecho: 'interrompida' });
@@ -604,14 +604,14 @@ describe('avaliação só vai inteira', () => {
 
     const stateB = await estado(tabletB);
     expect(stateB).toEqual(await estado(tabletA));
-    expect(stateB.atendimentos.map((row) => (row as { estado: string }).estado).sort()).toEqual([
+    expect(stateB.atendimentos.map((row) => (row as { estado: string }).estado)).toEqual([
       'cancelada',
-      'interrompida',
     ]);
-    expect(stateB.consentimentos).toEqual(
-      expect.arrayContaining([expect.objectContaining({ aceito: 0, assinatura_png: null })]),
-    );
-    expect(stateB.tarefas).toHaveLength(1);
+    expect(stateB.consentimentos).toEqual([
+      expect.objectContaining({ aceito: 0, assinatura_png: null }),
+    ]);
+    await expect(total(tabletB, 'avaliacao')).resolves.toBe(1);
+    await expect(total(tabletB, 'tarefa')).resolves.toBe(0);
   });
 
   it('o CPF do responsável legal chega cifrado com a chave do tablet que recebe', async () => {
@@ -656,7 +656,7 @@ describe('avaliação só vai inteira', () => {
         ...pacote,
         profissionais: [],
         pacientes: [],
-        avaliacoes: [{ ...avaliacao, estado: 'interrompida', origem_seq: 999 }],
+        avaliacoes: [{ ...avaliacao, estado: 'cancelada', origem_seq: 999 }],
       }),
     );
 

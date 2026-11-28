@@ -431,7 +431,7 @@ describe('validatePatient', () => {
 
 describe('validateAttendance', () => {
   it('aceita a avaliação finalizada inteira e devolve só os campos conhecidos', () => {
-    for (const estado of ['concluida', 'interrompida', 'cancelada'] as const) {
+    for (const estado of ['concluida', 'cancelada'] as const) {
       expect(validateAttendance({ ...attendance({ estado }), extra: 'x' })).toEqual(
         attendance({ estado }),
       );
@@ -456,12 +456,15 @@ describe('validateAttendance', () => {
     );
   });
 
-  it.each(['aguardando_consentimento', 'em_andamento', 'processando_resultado', 'erro_inferencia'])(
-    'recusa a avaliação %s, que ainda pode mudar',
-    (estado) => {
-      expect(validateAttendance({ ...attendance(), estado })).toBeNull();
-    },
-  );
+  it.each([
+    'aguardando_consentimento',
+    'em_andamento',
+    'interrompida',
+    'processando_resultado',
+    'erro_inferencia',
+  ])('recusa a avaliação %s, que ainda pode mudar', (estado) => {
+    expect(validateAttendance({ ...attendance(), estado })).toBeNull();
+  });
 
   const withConsent = (overrides: Record<string, unknown>) => ({
     ...attendance(),

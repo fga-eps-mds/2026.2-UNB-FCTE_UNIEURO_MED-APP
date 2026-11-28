@@ -114,7 +114,8 @@ describe('exclusão de exame no banco (#58)', () => {
     ).rejects.toThrow('exame finalizado nao pode ser excluido');
     await expect(
       tablet.database.runAsync('DELETE FROM avaliacao WHERE id = ?', [id]),
-    ).rejects.toThrow('exame finalizado nao pode ser apagado');
+      // A versão 14 (#118) também bloqueia o DELETE, e o gatilho dela pode disparar antes.
+    ).rejects.toThrow(/nao pode ser apagado/);
     expect(await registros()).toEqual([]);
   });
 

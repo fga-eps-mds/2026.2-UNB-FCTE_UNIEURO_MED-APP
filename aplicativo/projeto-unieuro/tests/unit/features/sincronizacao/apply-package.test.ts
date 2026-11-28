@@ -86,6 +86,7 @@ beforeEach(async () => {
     confirmadoEm: '2026-10-09T14:42:00.000Z',
     eventos: [{ tipo: 'inicio', ordem: 1, instante: 0, x: 1, y: 2, ponteiro: 'dedo' }],
     imagemPng: new Uint8Array([4, 5, 6]),
+    encerraExame: false,
   });
   await database.runAsync("UPDATE avaliacao SET estado = 'concluida'");
   operations = await createSyncRepository(async () => database, protector).direct();
@@ -487,7 +488,7 @@ describe('atendimento', () => {
 
   it('avaliação que já existe aqui não muda, e outra versão dela fica para análise', async () => {
     const summary = await apply({
-      avaliacoes: [{ ...attendance, estado: 'interrompida', ...fromOther(1, FUTURE) }],
+      avaliacoes: [{ ...attendance, estado: 'cancelada', ...fromOther(1, FUTURE) }],
     });
 
     expect(summary).toMatchObject({ quarantined: 1, attendances: { updated: 0 } });

@@ -348,12 +348,12 @@ describe('Cenário: identificação mínima do paciente', () => {
       'sexo',
       'criacao',
       'last_update',
-      // Colunas da sincronização (versão 10).
+      // Colunas da sincronização (versão 14).
       'uuid',
       'versao_hlc',
       'origem_id',
       'origem_seq',
-      // Exclusão lógica, que a sincronização leva aos outros tablets (versão 10).
+      // Exclusão lógica, que a sincronização leva aos outros tablets (versão 14).
       'ativo',
       'exclusao',
     ]);

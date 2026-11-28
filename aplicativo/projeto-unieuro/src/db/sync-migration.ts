@@ -1,5 +1,5 @@
 /**
- * Versão 10: sincronização entre tablets. O `id` continua sendo a chave local e o
+ * Versão 14: sincronização entre tablets. O `id` continua sendo a chave local e o
  * `uuid` identifica o registro entre tablets.
  *
  * - `dispositivo`: este tablet (`local = 1`) e os que já mandaram dados.
@@ -16,8 +16,9 @@
  * Use exclusão lógica: `ativo = 0` e a data em `desativacao` (profissional) ou
  * `exclusao` (paciente e avaliação). A exclusão é uma alteração comum e viaja.
  *
- * A avaliação viaja inteira e só depois de finalizada (concluída, interrompida ou
- * cancelada). Consentimento, tarefas, desenhos e traçado vão junto dela e não têm
+ * A avaliação viaja inteira e só depois de finalizada (concluída ou cancelada). A
+ * interrompida não é final: a #25 deixa retomá-la, e ela fica no tablet como a que
+ * está em andamento. Consentimento, tarefas, desenhos e traçado vão junto dela e não têm
  * marca própria. Finalizada, ela não muda mais, nem as tabelas ligadas a ela: só a
  * exclusão lógica continua possível. Por isso o fluxo que conclui a avaliação
  * precisa gravar os desenhos antes de mudar o estado. `recebimento_pendente` só é
@@ -27,7 +28,7 @@
  */
 
 /** Estados em que a avaliação viaja e não muda mais. */
-export const FINAL_ATTENDANCE_STATES = ['concluida', 'interrompida', 'cancelada'] as const;
+export const FINAL_ATTENDANCE_STATES = ['concluida', 'cancelada'] as const;
 
 const FINAL_STATES_SQL = FINAL_ATTENDANCE_STATES.map((state) => `'${state}'`).join(', ');
 
@@ -176,7 +177,7 @@ const MAX_PROFESSIONAL = '(SELECT coalesce(max(id), 0) FROM profissional)';
 const MAX_PATIENT = '(SELECT coalesce(max(id), 0) FROM paciente)';
 const MAX_ATTENDANCE = '(SELECT coalesce(max(id), 0) FROM avaliacao)';
 
-export const SCHEMA_V10 = `
+export const SCHEMA_V14 = `
 CREATE TABLE IF NOT EXISTS dispositivo (
     id TEXT PRIMARY KEY,
     apelido TEXT,

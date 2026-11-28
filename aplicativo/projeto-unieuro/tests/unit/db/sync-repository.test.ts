@@ -102,6 +102,7 @@ async function finish(attendanceId: number, estado = 'concluida') {
       { tipo: 'limpar', ordem: 2, instante: 30 },
     ],
     imagemPng: DRAWING,
+    encerraExame: false,
   });
   await database.runAsync('UPDATE avaliacao SET estado = ? WHERE id = ?', [estado, attendanceId]);
 }
