@@ -180,7 +180,6 @@ describe('esquema', () => {
   it('chega à versão 6 com as tarefas, o desenho e o traçado da #10', () => {
     const schemaV6 = MIGRATIONS[5];
 
-    expect(SCHEMA_VERSION).toBe(10);
     expect(schemaV6).toContain('CREATE TABLE IF NOT EXISTS tarefa');
     expect(schemaV6).toContain('REFERENCES avaliacao (id)');
     expect(schemaV6).toContain('CREATE TABLE IF NOT EXISTS desenho');
@@ -207,11 +206,47 @@ describe('esquema', () => {
     expect(schemaV9).toContain('ADD COLUMN superusuario_por INTEGER REFERENCES profissional (id)');
   });
 
-  it('chega à versão 10 com a sincronização entre tablets da #118', () => {
+  it('chega à versão 10 com a tarefa, o motivo e a hora da desistência da #25', () => {
     const schemaV10 = MIGRATIONS[9];
 
-    expect(schemaV10).toContain('CREATE TABLE IF NOT EXISTS dispositivo');
-    expect(schemaV10).toContain('ALTER TABLE paciente ADD COLUMN uuid TEXT');
+    expect(schemaV10).toContain('ALTER TABLE avaliacao ADD COLUMN tarefa_interrupcao INTEGER');
+    expect(schemaV10).toContain("motivo_interrupcao IN ('cansaco', 'nao_quis_continuar'");
+    expect(schemaV10).toContain('ALTER TABLE avaliacao ADD COLUMN data_hora_interrupcao TEXT');
+  });
+
+  it('chega à versão 11 com a exclusão de exame (#58) e de paciente (#47)', () => {
+    const schemaV11 = MIGRATIONS[10];
+
+    expect(schemaV11).toContain('ALTER TABLE avaliacao ADD COLUMN excluido_em TEXT');
+    expect(schemaV11).toContain('CREATE TABLE IF NOT EXISTS exclusao');
+    expect(schemaV11).toContain('avaliacao_finalizada_sem_exclusao');
+  });
+
+  it('chega à versão 12 com a marcação do exame como teste ou ensino (#58)', () => {
+    const schemaV12 = MIGRATIONS[11];
+
+    expect(schemaV12).toContain("ADD COLUMN marcacao TEXT CHECK (marcacao IN ('teste', 'ensino'))");
+    expect(schemaV12).toContain('CREATE TABLE IF NOT EXISTS marcacao');
+    expect(schemaV12).toContain('marcacao_so_de_quem_aplicou');
+    expect(schemaV12).toContain('avaliacao_marcacao_com_historico');
+    expect(schemaV12).toContain('idx_marcacao_avaliacao');
+  });
+
+  it('chega à versão 13 com o resultado do modelo calculado no tablet (#12)', () => {
+    const schemaV13 = MIGRATIONS[12];
+
+    expect(schemaV13).toContain('CREATE TABLE IF NOT EXISTS resultado_modelo');
+    expect(schemaV13).toContain('resultado_modelo_exame_aguardando');
+    expect(schemaV13).toContain('resultado_modelo_sem_alteracao');
+    expect(schemaV13).toContain('resultado_modelo_sem_remocao');
+  });
+
+  it('chega à versão 14 com a sincronização entre tablets da #118', () => {
+    const schemaV14 = MIGRATIONS[13];
+
+    expect(SCHEMA_VERSION).toBe(14);
+    expect(schemaV14).toContain('CREATE TABLE IF NOT EXISTS dispositivo');
+    expect(schemaV14).toContain('ALTER TABLE paciente ADD COLUMN uuid TEXT');
   });
 });
 

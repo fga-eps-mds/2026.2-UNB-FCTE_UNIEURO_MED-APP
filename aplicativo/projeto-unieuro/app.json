@@ -51,7 +51,8 @@
       "./plugins/with-data-extraction-rules",
       "./plugins/with-gradle-jdk",
       "./plugins/with-release-signing",
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/with-modelo-ia"
     ],
     "experiments": {
       "typedRoutes": true,
