@@ -70,7 +70,7 @@ adb version
 
 ## 3. Baixar os arquivos
 
-Os testes ficam na branch `test/145-e2e-maestro` do repositório do APP, em
+Os testes ficam na branch `develop` do repositório do APP, em
 `aplicativo/projeto-unieuro/.maestro/`.
 
 ```bash
@@ -78,7 +78,7 @@ git clone https://github.com/fga-eps-mds/2026.2-UNB-FCTE_UNIEURO_MED-APP.git
 ```
 
 ```bash
-cd 2026.2-UNB-FCTE_UNIEURO_MED-APP && git switch test/145-e2e-maestro && cd aplicativo/projeto-unieuro
+cd 2026.2-UNB-FCTE_UNIEURO_MED-APP && git switch develop && cd aplicativo/projeto-unieuro
 ```
 
 Todos os comandos daqui em diante são executados em `aplicativo/projeto-unieuro`.
@@ -234,8 +234,6 @@ roda os quatro fluxos em um emulador de tablet. Leva cerca de 40 minutos.
 
 - Roda no PR para a `main` e à mão, em _Actions → Testes de ponta a ponta → Run
   workflow_ (o disparo manual aparece depois que o arquivo chegar à `develop`).
-- Enquanto a branch `test/145-e2e-maestro` estiver em validação, roda também a cada
-  push nela. Esse disparo sai antes do PR.
 - As partes aprovadas e a falha aparecem como anotações na página da execução. As
   capturas ficam no artefato `maestro-resultados`.
 - O APK da esteira é x86_64 e assinado com a chave de debug: **não é o APK de

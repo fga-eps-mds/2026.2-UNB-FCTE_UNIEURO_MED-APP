@@ -6,9 +6,6 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-  # Temporário, para a primeira validação da esteira: remover antes do PR.
-  push:
-    branches: [test/145-e2e-maestro]
 
 permissions:
   contents: read
