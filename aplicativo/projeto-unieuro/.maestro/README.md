@@ -8,15 +8,16 @@ computador e controla o aparelho pelo cabo USB, por cima do APK instalado.
 
 ## 1. Situação em 29/11/2026
 
-| Onde                                                   | Fluxo principal             | Desistência e retomada      |
-| ------------------------------------------------------ | --------------------------- | --------------------------- |
-| Emulador de tablet na esteira (Android 14, 1280 x 800) | Passou                      | Passou                      |
-| Celular Moto X4 (Android 9), em 28/11                  | Parou na confirmação do CPF | Parou na confirmação do CPF |
-| Tablet                                                 | A confirmar                 | A confirmar                 |
+| Fluxo                    | Emulador de tablet (Android 14) | Moto X4 (Android 9), 28/11  | Tablet      |
+| ------------------------ | ------------------------------- | --------------------------- | ----------- |
+| Principal                | Passou                          | Parou na confirmação do CPF | A confirmar |
+| Desistência e retomada   | Passou                          | Parou na confirmação do CPF | A confirmar |
+| Recusa do termo          | Passou                          | Não rodado                  | A confirmar |
+| Responsável legal assina | Passou                          | Não rodado                  | A confirmar |
 
-No emulador, os dois fluxos passaram inteiros, incluindo a análise do modelo, o
+No emulador (1280 x 800), os quatro fluxos passaram, incluindo a análise do modelo, o
 resultado e a situação "Concluído"
-([execução](https://github.com/fga-eps-mds/2026.2-UNB-FCTE_UNIEURO_MED-APP/actions/runs/46303502363)).
+([execução](https://github.com/fga-eps-mds/2026.2-UNB-FCTE_UNIEURO_MED-APP/actions/runs/46310589455)).
 
 No primeiro teste em tablet, o cadastro parava no campo "Confirmar senha", porque
 ele fica ao lado de "Senha" e o toque voltava ao primeiro campo. Foi corrigido em
@@ -229,7 +230,7 @@ falhas no celular era do próprio app.
 ## 8. Esteira no GitHub Actions
 
 O workflow [`e2e.yml`](../../../.github/workflows/e2e.yml) compila um APK de teste e
-roda os quatro fluxos em um emulador de tablet. Leva cerca de meia hora.
+roda os quatro fluxos em um emulador de tablet. Leva cerca de 40 minutos.
 
 - Roda no PR para a `main` e à mão, em _Actions → Testes de ponta a ponta → Run
   workflow_ (o disparo manual aparece depois que o arquivo chegar à `develop`).
