@@ -313,23 +313,25 @@ describe('avaliação finalizada', () => {
     return { id, taskId };
   }
 
-  it('a avaliação interrompida pode ser retomada, porque ainda não é final (#25)', async () => {
-    const { id } = await finishedAttendance('interrompida');
+  /** Desistência na tarefa 2, como a #25 grava. */
+  async function interruptedAttendance() {
+    const ids = await finishedAttendance('em_andamento');
+    await database.runAsync(
+      `UPDATE avaliacao SET estado = 'interrompida', tarefa_interrupcao = 2,
+         motivo_interrupcao = 'cansaco', data_hora_interrupcao = '2026-10-09T14:50:00.000Z'
+       WHERE id = ?`,
+      [ids.id],
+    );
+    return ids;
+  }
 
-    await database.runAsync("UPDATE avaliacao SET estado = 'em_andamento' WHERE id = ?", [id]);
-
-    await expect(database.getFirstAsync('SELECT estado FROM avaliacao')).resolves.toEqual({
-      estado: 'em_andamento',
-    });
-  });
-
-  it.each(['concluida', 'cancelada'])(
+  it.each(['concluida', 'interrompida', 'cancelada'])(
     'a avaliação %s não muda de estado, de data, de profissional nem de paciente',
     async (estado) => {
-      await finishedAttendance(estado);
+      await (estado === 'interrompida' ? interruptedAttendance() : finishedAttendance(estado));
 
       for (const change of [
-        "estado = 'em_andamento'",
+        estado === 'interrompida' ? "estado = 'concluida'" : "estado = 'em_andamento'",
         "data_hora_inicio = '2026-01-01T00:00:00.000Z'",
         'id_profissional = id_profissional + 1',
         'id_paciente = id_paciente + 1',
@@ -338,6 +340,145 @@ describe('avaliação finalizada', () => {
       }
     },
   );
+
+  it.each(['interrompida', 'concluida'])(
+    'a desistência da avaliação %s não muda mais',
+    async (estado) => {
+      const { id } = await interruptedAttendance();
+      if (estado === 'concluida') {
+        await database.runAsync("UPDATE avaliacao SET estado = 'em_andamento' WHERE id = ?", [id]);
+        await database.runAsync("UPDATE avaliacao SET estado = 'concluida' WHERE id = ?", [id]);
+      }
+
+      for (const change of [
+        'tarefa_interrupcao = 3',
+        "motivo_interrupcao = 'outro'",
+        'data_hora_interrupcao = NULL',
+      ]) {
+        await expect(database.runAsync(`UPDATE avaliacao SET ${change}`)).rejects.toThrow(FINAL);
+      }
+    },
+  );
+
+  const insertResult = (id: number) =>
+    database.runAsync(
+      `INSERT INTO resultado_modelo (id_avaliacao, probabilidade, contribuicao_relogio,
+         contribuicao_cubo, contribuicao_trilhas, mapa_relogio, mapa_cubo, mapa_trilhas,
+         versao_modelo, duracao_ms, data_hora)
+       VALUES (?, 0.5, 0.3, 0.3, 0.4, zeroblob(256), zeroblob(256), zeroblob(256), 'v1', 10, 'x')`,
+      [id],
+    );
+
+  it('a concluída que chega de outro tablet recebe o resultado de lá, e só enquanto chega', async () => {
+    const { id } = await finishedAttendance();
+    await expect(insertResult(id)).rejects.toThrow(/resultado so para exame que espera o modelo/);
+
+    // Como na gravação da sincronização: a avaliação nova entra com o recebimento pendente.
+    const { lastInsertRowId: recebida } = await database.runAsync(
+      `INSERT INTO avaliacao (id_profissional, id_paciente, data_hora_inicio, estado,
+         recebimento_pendente, last_update)
+       SELECT id_profissional, id_paciente, data_hora_inicio, 'concluida', 1, last_update FROM avaliacao`,
+    );
+    await insertResult(recebida);
+    await database.runAsync('UPDATE avaliacao SET recebimento_pendente = 0 WHERE id = ?', [
+      recebida,
+    ]);
+
+    await expect(
+      database.getFirstAsync('SELECT count(*) AS total FROM resultado_modelo'),
+    ).resolves.toEqual({ total: 1 });
+  });
+
+  it('a cancelada recebida não ganha resultado, nem com o recebimento pendente', async () => {
+    await insertAttendance();
+    const { lastInsertRowId: recebida } = await database.runAsync(
+      `INSERT INTO avaliacao (id_profissional, id_paciente, data_hora_inicio, estado,
+         recebimento_pendente, last_update)
+       SELECT id_profissional, id_paciente, data_hora_inicio, 'cancelada', 1, last_update FROM avaliacao`,
+    );
+
+    await expect(insertResult(recebida)).rejects.toThrow(
+      /resultado so para exame que espera o modelo/,
+    );
+  });
+
+  it('a marcação e a desmarcação geram versão nova da avaliação (#58)', async () => {
+    const { id } = await finishedAttendance();
+    const before = await stampOf('avaliacao');
+    const profissional = (await database.getFirstAsync<{ id: number }>(
+      'SELECT id_profissional AS id FROM avaliacao WHERE id = ?',
+      [id],
+    ))!.id;
+
+    await database.runAsync(
+      `INSERT INTO marcacao (id_avaliacao, acao, tipo, id_profissional, data_hora)
+       VALUES (?, 'marcar', 'teste', ?, 'm1')`,
+      [id, profissional],
+    );
+    await database.runAsync(
+      "UPDATE avaliacao SET marcacao = 'teste', marcado_em = 'm1', marcado_por = ? WHERE id = ?",
+      [profissional, id],
+    );
+
+    expect((await stampOf('avaliacao'))!.origem_seq).toBeGreaterThan(before!.origem_seq);
+  });
+
+  it('a interrompida não recebe desenho nem traçado enquanto não for retomada', async () => {
+    const { id, taskId } = await interruptedAttendance();
+
+    for (const sql of [
+      `INSERT INTO tarefa (id_avaliacao, tipo, ordem, largura, altura, data_hora_inicio)
+         VALUES (${id}, 'cubo', 2, 800, 600, 'x')`,
+      "UPDATE desenho SET imagem_final = x'03'",
+      `INSERT INTO evento_tracado (id_tarefa, ordem, tipo, instante) VALUES (${taskId}, 1, 'limpar', 0)`,
+    ]) {
+      await expect(database.execAsync(sql)).rejects.toThrow(FINAL);
+    }
+  });
+
+  it('a interrompida pode ser retomada no tablet em que parou, como na tela da #25', async () => {
+    const { id } = await interruptedAttendance();
+
+    await database.runAsync(
+      "UPDATE avaliacao SET estado = 'em_andamento', last_update = 'agora' WHERE id = ?",
+      [id],
+    );
+    await database.runAsync(
+      `INSERT INTO tarefa (id_avaliacao, tipo, ordem, largura, altura, data_hora_inicio)
+       VALUES (?, 'cubo', 2, 800, 600, 'x')`,
+      [id],
+    );
+
+    await expect(
+      database.getFirstAsync(
+        'SELECT estado, tarefa_interrupcao, motivo_interrupcao FROM avaliacao WHERE id = ?',
+        [id],
+      ),
+    ).resolves.toEqual({
+      estado: 'em_andamento',
+      tarefa_interrupcao: 2,
+      motivo_interrupcao: 'cansaco',
+    });
+  });
+
+  it('a retomada não leva junto outra mudança nem vale para a interrompida que veio de outro tablet', async () => {
+    const { id } = await interruptedAttendance();
+
+    await expect(
+      database.runAsync(
+        "UPDATE avaliacao SET estado = 'em_andamento', tarefa_interrupcao = NULL WHERE id = ?",
+        [id],
+      ),
+    ).rejects.toThrow(FINAL);
+
+    await database.runAsync('UPDATE avaliacao SET origem_id = ? WHERE id = ?', [
+      '99999999-9999-4999-8999-999999999999',
+      id,
+    ]);
+    await expect(
+      database.runAsync("UPDATE avaliacao SET estado = 'em_andamento' WHERE id = ?", [id]),
+    ).rejects.toThrow(FINAL);
+  });
 
   it('a avaliação finalizada ainda pode ser excluída logicamente, e regravar o mesmo valor passa', async () => {
     await finishedAttendance();

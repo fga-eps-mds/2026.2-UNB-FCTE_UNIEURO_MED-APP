@@ -66,7 +66,11 @@ Estas regras vêm da avaliação da R1 (Ata 08, 02/10/2026) e valem para todo PR
   aceitam `DELETE`. Para excluir, use a exclusão lógica (`ativo = 0` com a data em
   `desativacao` ou `exclusao`). A avaliação finalizada (`concluida`, `interrompida` ou
   `cancelada`) não muda mais, nem o consentimento, as tarefas, os desenhos e o traçado
-  dela: grave os desenhos antes de mudar o estado para o final.
+  dela: grave os desenhos antes de mudar o estado para o final. A única exceção é o
+  "Retomar exame" da #25, que volta a interrompida para `em_andamento` só no tablet em
+  que ela parou. A avaliação viaja com o resultado do modelo e o histórico da marcação
+  (#58); depois de finalizada, só a marcação e a exclusão lógica mudam, e as duas viajam
+  como versão nova.
 - Os repositórios recebem por injeção a função que abre o banco
   (`createProfessionalRepository(open)`), o que permite testá-los com banco real.
 - **Telas do paciente** (termo de consentimento, instrução, tarefas, tela final, exame

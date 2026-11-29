@@ -1,4 +1,7 @@
 import type { PatientRecord } from '@/db/attendance-repository';
+import { createInterruptionRepository } from '@/db/interruption-repository';
+import { createMarkingRepository } from '@/db/marking-repository';
+import { createModelResultRepository } from '@/db/model-result-repository';
 import { verifyPassword } from '@/features/auth/password';
 
 import {
@@ -9,11 +12,13 @@ import {
   atender,
   cadastrar,
   CPF_DO_RESPONSAVEL,
+  DESISTIU_EM,
   enviarDireto,
   enviarPorArquivo,
   estado,
   finalizar,
   pacoteDireto,
+  RESULTADO,
   type TabletSincronizavel,
 } from '../test-support/sincronizacao';
 import { ANA, BRUNO, CPF_DA_ANA, CPF_DO_BRUNO, SENHA_DE_TESTE } from '../test-support/tablet';
@@ -594,7 +599,7 @@ describe('avaliação só vai inteira', () => {
     await expect(total(tabletB, 'desenho')).resolves.toBe(3);
   });
 
-  it('a cancelada também viaja, e a interrompida fica no tablet porque pode ser retomada', async () => {
+  it('a avaliação interrompida e a cancelada também viajam, com o que tiverem', async () => {
     const [tabletA, tabletB] = await tablets(2);
     const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
     await atender(tabletA, ana, JOSE, { desfecho: 'interrompida' });
@@ -604,14 +609,71 @@ describe('avaliação só vai inteira', () => {
 
     const stateB = await estado(tabletB);
     expect(stateB).toEqual(await estado(tabletA));
-    expect(stateB.atendimentos.map((row) => (row as { estado: string }).estado)).toEqual([
+    expect(stateB.atendimentos.map((row) => (row as { estado: string }).estado).sort()).toEqual([
       'cancelada',
+      'interrompida',
     ]);
-    expect(stateB.consentimentos).toEqual([
-      expect.objectContaining({ aceito: 0, assinatura_png: null }),
+    expect(stateB.atendimentos).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          estado: 'interrompida',
+          tarefa_interrupcao: 2,
+          motivo_interrupcao: 'cansaco',
+          data_hora_interrupcao: DESISTIU_EM,
+        }),
+      ]),
+    );
+    expect(stateB.consentimentos).toEqual(
+      expect.arrayContaining([expect.objectContaining({ aceito: 0, assinatura_png: null })]),
+    );
+    expect(stateB.tarefas).toHaveLength(1);
+    await expect(total(tabletB, 'desenho')).resolves.toBe(1);
+  });
+
+  it('a interrompida recebida não é retomada no outro tablet', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await atender(tabletA, await cadastrar(tabletA, ANA, CPF_DA_ANA), JOSE, {
+      desfecho: 'interrompida',
+    });
+    await enviarDireto(tabletA, tabletB);
+    const recebida = (await tabletB.database.getFirstAsync<{ id: number; id_profissional: number }>(
+      'SELECT id, id_profissional FROM avaliacao',
+    ))!;
+
+    await expect(
+      createInterruptionRepository(async () => tabletB.database).retomar(
+        recebida.id,
+        recebida.id_profissional,
+        '2026-10-09T15:00:00.000Z',
+      ),
+    ).rejects.toThrow(/avaliacao finalizada nao pode mudar/);
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+  });
+
+  it('a avaliação retomada e concluída viaja concluída, com a última desistência', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    const id = await atender(tabletA, ana, JOSE, { desfecho: 'interrompida' });
+    await expect(
+      createInterruptionRepository(async () => tabletA.database).retomar(
+        id,
+        ana,
+        '2026-10-09T14:55:00.000Z',
+      ),
+    ).resolves.toBe(true);
+    await tabletA.database.runAsync("UPDATE avaliacao SET estado = 'concluida' WHERE id = ?", [id]);
+
+    await enviarDireto(tabletA, tabletB);
+
+    const stateB = await estado(tabletB);
+    expect(stateB).toEqual(await estado(tabletA));
+    expect(stateB.atendimentos).toEqual([
+      expect.objectContaining({
+        estado: 'concluida',
+        tarefa_interrupcao: 2,
+        data_hora_interrupcao: DESISTIU_EM,
+      }),
     ]);
-    await expect(total(tabletB, 'avaliacao')).resolves.toBe(1);
-    await expect(total(tabletB, 'tarefa')).resolves.toBe(0);
   });
 
   it('o CPF do responsável legal chega cifrado com a chave do tablet que recebe', async () => {
@@ -999,5 +1061,211 @@ describe('pacotes recusados', () => {
       expect(text).not.toContain(dado);
     }
     await expect(tabletB.sync.lastReceivedAt()).resolves.toEqual(expect.any(String));
+  });
+});
+
+// Resultado do modelo (#12) e marcação (#58): o exame fica igual nos dois tablets.
+
+/** `id` local da avaliação e da Ana em cada tablet. */
+async function idsLocais(tablet: TabletSincronizavel) {
+  const row = await tablet.database.getFirstAsync<{ avaliacao: number; ana: number }>(
+    `SELECT a.id AS avaliacao, p.id AS ana FROM avaliacao a
+     JOIN profissional p ON p.id = a.id_profissional`,
+  );
+  return row!;
+}
+
+const marcacoes = (tablet: TabletSincronizavel) =>
+  createMarkingRepository(async () => tablet.database);
+
+describe('resultado do modelo', () => {
+  it('o exame concluído com resultado chega igual, com o mesmo escore e os mesmos mapas', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await atender(tabletA, await cadastrar(tabletA, ANA, CPF_DA_ANA), JOSE, {
+      comResultado: true,
+    });
+
+    await enviarDireto(tabletA, tabletB);
+
+    const stateB = await estado(tabletB);
+    expect(stateB).toEqual(await estado(tabletA));
+    expect(stateB.resultados).toHaveLength(1);
+    const { avaliacao } = await idsLocais(tabletB);
+    await expect(
+      createModelResultRepository(async () => tabletB.database).findResult(avaliacao),
+    ).resolves.toEqual(RESULTADO);
+  });
+
+  it('o resultado também vai pelo arquivo', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await atender(tabletA, await cadastrar(tabletA, ANA, CPF_DA_ANA), JOSE, {
+      comResultado: true,
+    });
+
+    await enviarPorArquivo(tabletA, tabletB);
+
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+    expect((await estado(tabletB)).resultados).toHaveLength(1);
+  });
+
+  it('o resultado recebido não muda e o tablet que recebe não grava outro', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await atender(tabletA, await cadastrar(tabletA, ANA, CPF_DA_ANA), JOSE, {
+      comResultado: true,
+    });
+    await enviarDireto(tabletA, tabletB);
+    const { avaliacao } = await idsLocais(tabletB);
+
+    await expect(
+      createModelResultRepository(async () => tabletB.database).saveResult(avaliacao, {
+        ...RESULTADO,
+        probability: 0.1,
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      tabletB.database.runAsync('UPDATE resultado_modelo SET probabilidade = 0.1'),
+    ).rejects.toThrow(/resultado do modelo nao pode ser alterado/);
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+  });
+
+  it('o exame concluído sem resultado chega sem resultado', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await atender(tabletA, await cadastrar(tabletA, ANA, CPF_DA_ANA), JOSE);
+
+    await enviarDireto(tabletA, tabletB);
+
+    expect((await estado(tabletB)).resultados).toEqual([]);
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+  });
+});
+
+describe('marcação do exame', () => {
+  it('o exame marcado chega marcado, com o histórico da marcação', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    const id = await atender(tabletA, ana, JOSE, { comResultado: true });
+    await marcacoes(tabletA).marcarExame(id, ana, 'ensino', '2026-11-11T09:00:00.000Z');
+    await marcacoes(tabletA).desmarcarExame(id, ana, '2026-11-11T09:10:00.000Z');
+    await marcacoes(tabletA).marcarExame(id, ana, 'teste', '2026-11-11T09:20:00.000Z');
+
+    await enviarDireto(tabletA, tabletB);
+
+    const stateB = await estado(tabletB);
+    expect(stateB).toEqual(await estado(tabletA));
+    expect(stateB.atendimentos).toEqual([
+      expect.objectContaining({ marcacao: 'teste', marcado_em: '2026-11-11T09:20:00.000Z' }),
+    ]);
+    expect(stateB.marcacoes.map((row) => (row as { acao: string }).acao)).toEqual([
+      'marcar',
+      'desmarcar',
+      'marcar',
+    ]);
+  });
+
+  it('a marcação feita depois da troca chega ao outro tablet na troca seguinte', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    const id = await atender(tabletA, ana, JOSE);
+    await enviarDireto(tabletA, tabletB);
+
+    await marcacoes(tabletA).marcarExame(id, ana, 'teste', '2026-11-11T09:00:00.000Z');
+    const result = await enviarDireto(tabletA, tabletB);
+
+    expect(result).toMatchObject({ ok: true, summary: { attendances: { updated: 1 } } });
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+    expect((await estado(tabletB)).atendimentos).toEqual([
+      expect.objectContaining({ marcacao: 'teste' }),
+    ]);
+  });
+
+  it('desmarcar no outro tablet volta para o tablet de origem', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    const id = await atender(tabletA, ana, JOSE);
+    await marcacoes(tabletA).marcarExame(id, ana, 'ensino', '2026-11-11T09:00:00.000Z');
+    await enviarDireto(tabletA, tabletB);
+
+    const noB = await idsLocais(tabletB);
+    await expect(
+      marcacoes(tabletB).desmarcarExame(noB.avaliacao, noB.ana, '2026-11-11T10:00:00.000Z'),
+    ).resolves.toBe(true);
+    await enviarDireto(tabletB, tabletA);
+
+    const stateA = await estado(tabletA);
+    expect(stateA).toEqual(await estado(tabletB));
+    expect(stateA.atendimentos).toEqual([
+      expect.objectContaining({ marcacao: null, marcado_em: null, marcado_por_uuid: null }),
+    ]);
+    expect(stateA.marcacoes.map((row) => (row as { acao: string }).acao)).toEqual([
+      'marcar',
+      'desmarcar',
+    ]);
+  });
+
+  it('a marcação mais nova não traz de volta o exame excluído no outro tablet', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    const id = await atender(tabletA, ana, JOSE);
+    await enviarDireto(tabletA, tabletB);
+    await alterar(
+      tabletB,
+      'avaliacao',
+      { ativo: 0, exclusao: '2026-11-11T08:00:00.000Z' },
+      '1 = 1',
+      [],
+      Date.parse('2026-11-11T08:00:00.000Z'),
+    );
+
+    await marcacoes(tabletA).marcarExame(id, ana, 'teste', '2026-11-11T09:00:00.000Z');
+    await enviarDireto(tabletA, tabletB);
+    await enviarDireto(tabletB, tabletA);
+
+    const stateA = await estado(tabletA);
+    expect(stateA).toEqual(await estado(tabletB));
+    expect(stateA.atendimentos).toEqual([
+      expect.objectContaining({
+        ativo: 0,
+        exclusao: '2026-11-11T08:00:00.000Z',
+        marcacao: 'teste',
+      }),
+    ]);
+  });
+
+  it('duas marcações ao mesmo tempo ficam para análise, e nada muda no tablet que recebe', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    const id = await atender(tabletA, ana, JOSE);
+    await marcacoes(tabletA).marcarExame(id, ana, 'ensino', '2026-11-11T09:00:00.000Z');
+    await enviarDireto(tabletA, tabletB);
+    const noB = await idsLocais(tabletB);
+    // B desmarca, mas A não fica sabendo; A recebe de novo a versão de antes, com marca nova.
+    await marcacoes(tabletB).desmarcarExame(noB.avaliacao, noB.ana, '2026-11-11T09:30:00.000Z');
+    const pacote = await pacoteDireto(tabletA);
+    const [avaliacao] = pacote.avaliacoes;
+    const before = await estado(tabletB);
+
+    const result = await aplicarDireto(
+      tabletB,
+      JSON.stringify({
+        ...pacote,
+        profissionais: [],
+        pacientes: [],
+        avaliacoes: [
+          {
+            ...avaliacao,
+            versao_hlc: `${'9'.repeat(15)}-000000-${avaliacao.origem_id}`,
+            origem_seq: 999,
+          },
+        ],
+      }),
+    );
+
+    expect(result).toMatchObject({ ok: true, summary: { quarantined: 1 } });
+    expect(await conflitos(tabletB)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ tabela: 'avaliacao', motivo: 'marcacao_divergente' }),
+      ]),
+    );
+    expect(await estado(tabletB)).toEqual(before);
   });
 });

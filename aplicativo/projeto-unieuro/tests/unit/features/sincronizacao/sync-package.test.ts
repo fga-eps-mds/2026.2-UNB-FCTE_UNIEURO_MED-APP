@@ -1,3 +1,4 @@
+import { bytesToBase64 } from '@/db/base64';
 import { formatHlc } from '@/db/hlc';
 import type {
   SyncAttendance,
@@ -108,11 +109,18 @@ function attendance(overrides: Partial<SyncAttendance> = {}): SyncAttendance {
     paciente_uuid: PATIENT_UUID,
     data_hora_inicio: '2026-10-09T14:32:00.000Z',
     estado: 'concluida',
+    tarefa_interrupcao: null,
+    motivo_interrupcao: null,
+    data_hora_interrupcao: null,
+    marcacao: null,
+    marcado_em: null,
     ativo: 1,
     exclusao: null,
     last_update: '2026-10-09T14:32:00.000Z',
     consentimento: consent(),
     tarefas: [task(), task({ tipo: 'cubo', ordem: 2, desenho: null, eventos: [] })],
+    resultado: null,
+    marcacoes: [],
     ...stamp(3),
     ...overrides,
   };
@@ -438,6 +446,130 @@ describe('validateAttendance', () => {
     }
   });
 
+  const desistencia = {
+    tarefa_interrupcao: 2,
+    motivo_interrupcao: 'cansaco',
+    data_hora_interrupcao: '2026-10-09T14:50:00.000Z',
+  };
+
+  it('aceita a interrompida com os dados da desistência, com ou sem motivo (#25)', () => {
+    const interrompida = attendance({ estado: 'interrompida', ...desistencia });
+    const semMotivo = attendance({
+      estado: 'interrompida',
+      ...desistencia,
+      motivo_interrupcao: null,
+    });
+
+    expect(validateAttendance(interrompida)).toEqual(interrompida);
+    expect(validateAttendance(semMotivo)).toEqual(semMotivo);
+  });
+
+  it('aceita a concluída depois de retomada, que guarda a última desistência', () => {
+    const retomada = attendance({ estado: 'concluida', ...desistencia });
+
+    expect(validateAttendance(retomada)).toEqual(retomada);
+  });
+
+  it.each([
+    ['sem os dados da desistência', {}],
+    ['sem a tarefa', { ...desistencia, tarefa_interrupcao: null }],
+    ['com a tarefa 0', { ...desistencia, tarefa_interrupcao: 0 }],
+    ['com a tarefa 4', { ...desistencia, tarefa_interrupcao: 4 }],
+    ['com a tarefa fracionada', { ...desistencia, tarefa_interrupcao: 1.5 }],
+    ['sem a data', { ...desistencia, data_hora_interrupcao: null }],
+    ['com um motivo desconhecido', { ...desistencia, motivo_interrupcao: 'pressa' }],
+  ])('recusa a interrompida %s', (_caso, campos) => {
+    expect(validateAttendance({ ...attendance(), estado: 'interrompida', ...campos })).toBeNull();
+  });
+
+  const MAPA = bytesToBase64(new Uint8Array(256).fill(7));
+  const resultado = {
+    probabilidade: 0.73,
+    contribuicao_relogio: 0.4,
+    contribuicao_cubo: 0.25,
+    contribuicao_trilhas: 0.35,
+    mapa_relogio: MAPA,
+    mapa_cubo: MAPA,
+    mapa_trilhas: MAPA,
+    versao_modelo: 'med-modelo-1.0.0',
+    duracao_ms: 840,
+    data_hora: '2026-10-09T14:55:00.000Z',
+  };
+
+  it('aceita a concluída com o resultado do modelo (#12)', () => {
+    const concluida = attendance({ resultado });
+
+    expect(validateAttendance({ ...concluida, resultado: { ...resultado, extra: 1 } })).toEqual(
+      concluida,
+    );
+  });
+
+  it.each([
+    ['numa avaliação que não é a concluída', { estado: 'cancelada', resultado }],
+    ['com a probabilidade acima de 1', { resultado: { ...resultado, probabilidade: 1.2 } }],
+    ['com um mapa de outro tamanho', { resultado: { ...resultado, mapa_cubo: 'AAAA' } }],
+    ['com um mapa que não é base64', { resultado: { ...resultado, mapa_trilhas: '%%' } }],
+    ['sem a versão do modelo', { resultado: { ...resultado, versao_modelo: ' ' } }],
+    ['com a duração negativa', { resultado: { ...resultado, duracao_ms: -1 } }],
+    ['sem o campo do resultado, como numa versão antiga', { resultado: undefined }],
+  ])('recusa o resultado %s', (_caso, campos) => {
+    expect(validateAttendance({ ...attendance(), ...campos })).toBeNull();
+  });
+
+  const marcado = {
+    marcacao: 'ensino' as const,
+    marcado_em: '2026-11-11T09:20:00.000Z',
+    marcacoes: [
+      { acao: 'marcar' as const, tipo: 'teste' as const, data_hora: '2026-11-11T09:00:00.000Z' },
+      { acao: 'desmarcar' as const, tipo: null, data_hora: '2026-11-11T09:10:00.000Z' },
+      { acao: 'marcar' as const, tipo: 'ensino' as const, data_hora: '2026-11-11T09:20:00.000Z' },
+    ],
+  };
+
+  it('aceita a avaliação marcada com o histórico, e a desmarcada (#58)', () => {
+    const desmarcada = attendance({
+      marcacoes: [...marcado.marcacoes.slice(0, 2)],
+    });
+
+    expect(validateAttendance(attendance(marcado))).toEqual(attendance(marcado));
+    expect(validateAttendance(desmarcada)).toEqual(desmarcada);
+  });
+
+  it.each([
+    ['com um tipo desconhecido', { ...marcado, marcacao: 'rascunho' }],
+    ['sem a data da marcação', { ...marcado, marcado_em: null }],
+    ['sem histórico', { ...marcado, marcacoes: [] }],
+    [
+      'com outra marcação no fim do histórico',
+      { ...marcado, marcado_em: '2026-11-11T09:00:00.000Z' },
+    ],
+    ['desmarcada, mas com o histórico terminando em marcar', { marcacoes: marcado.marcacoes }],
+    [
+      'com um registro de desmarcar que tem tipo',
+      {
+        marcacoes: [
+          { acao: 'marcar', tipo: 'teste', data_hora: '2026-11-11T09:00:00.000Z' },
+          { acao: 'desmarcar', tipo: 'teste', data_hora: '2026-11-11T09:10:00.000Z' },
+        ],
+      },
+    ],
+    ['com um registro sem data', { marcacoes: [{ acao: 'desmarcar', tipo: null, data_hora: '' }] }],
+    ['sem o campo do histórico, como numa versão antiga', { marcacoes: undefined }],
+  ])('recusa a marcação %s', (_caso, campos) => {
+    expect(validateAttendance({ ...attendance(), ...campos })).toBeNull();
+  });
+
+  it('recusa a avaliação sem os campos da desistência, como a de uma versão antiga', () => {
+    const {
+      tarefa_interrupcao: _tarefa,
+      motivo_interrupcao: _motivo,
+      data_hora_interrupcao: _data,
+      ...antiga
+    } = attendance();
+
+    expect(validateAttendance(antiga)).toBeNull();
+  });
+
   it('aceita a recusa do TCLE, sem assinatura, e a avaliação sem consentimento', () => {
     const recusa = attendance({
       estado: 'cancelada',
@@ -456,15 +588,12 @@ describe('validateAttendance', () => {
     );
   });
 
-  it.each([
-    'aguardando_consentimento',
-    'em_andamento',
-    'interrompida',
-    'processando_resultado',
-    'erro_inferencia',
-  ])('recusa a avaliação %s, que ainda pode mudar', (estado) => {
-    expect(validateAttendance({ ...attendance(), estado })).toBeNull();
-  });
+  it.each(['aguardando_consentimento', 'em_andamento', 'processando_resultado', 'erro_inferencia'])(
+    'recusa a avaliação %s, que ainda pode mudar',
+    (estado) => {
+      expect(validateAttendance({ ...attendance(), estado })).toBeNull();
+    },
+  );
 
   const withConsent = (overrides: Record<string, unknown>) => ({
     ...attendance(),

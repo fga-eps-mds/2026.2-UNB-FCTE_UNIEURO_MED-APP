@@ -58,9 +58,43 @@ export type SyncAttendanceHeader = ChangeStamp & {
   paciente_uuid: string;
   data_hora_inicio: string;
   estado: string;
+  /**
+   * Desistência (#25): tarefa em que parou, motivo e data e hora. Ficam preenchidos
+   * na interrompida e também na que foi retomada e concluída depois.
+   */
+  tarefa_interrupcao: number | null;
+  motivo_interrupcao: string | null;
+  data_hora_interrupcao: string | null;
+  /**
+   * Marcação de agora (#58): teste ou ensino, e quando. Quem marcou é sempre quem
+   * aplicou, então não viaja: quem recebe usa o profissional da avaliação.
+   */
+  marcacao: 'teste' | 'ensino' | null;
+  marcado_em: string | null;
   ativo: number;
   exclusao: string | null;
   last_update: string;
+};
+
+/** Uma vez em que o exame foi marcado ou desmarcado, na ordem em que aconteceu (#58). */
+export type SyncMarking = {
+  acao: 'marcar' | 'desmarcar';
+  tipo: 'teste' | 'ensino' | null;
+  data_hora: string;
+};
+
+/** Resultado do modelo (#12), como o tablet que aplicou calculou. Mapas em base64. */
+export type SyncModelResult = {
+  probabilidade: number;
+  contribuicao_relogio: number;
+  contribuicao_cubo: number;
+  contribuicao_trilhas: number;
+  mapa_relogio: string;
+  mapa_cubo: string;
+  mapa_trilhas: string;
+  versao_modelo: string;
+  duracao_ms: number;
+  data_hora: string;
 };
 
 /**
@@ -114,6 +148,10 @@ export type SyncAttendance = Omit<SyncAttendanceHeader, 'estado'> & {
   estado: FinalAttendanceState;
   consentimento: SyncConsent | null;
   tarefas: SyncTask[];
+  /** Só na concluída que tem resultado. */
+  resultado: SyncModelResult | null;
+  /** Histórico da marcação, do mais antigo ao mais recente. */
+  marcacoes: SyncMarking[];
 };
 
 export type Local<T> = T & { id: number };
@@ -164,7 +202,8 @@ const SELECT_PATIENT = `SELECT id, uuid, nome, cpf_cifrado, numero_ficha, data_n
   escolaridade_anos, sexo, criacao, last_update, ativo, exclusao, ${STAMP_COLUMNS} FROM paciente`;
 
 const SELECT_ATTENDANCE = `SELECT a.id, a.uuid, p.uuid AS profissional_uuid, pa.uuid AS paciente_uuid,
-  a.data_hora_inicio, a.estado, a.ativo, a.exclusao, a.last_update, a.versao_hlc, a.origem_id,
+  a.data_hora_inicio, a.estado, a.tarefa_interrupcao, a.motivo_interrupcao, a.data_hora_interrupcao,
+  a.marcacao, a.marcado_em, a.ativo, a.exclusao, a.last_update, a.versao_hlc, a.origem_id,
   a.origem_seq
   FROM avaliacao a
   JOIN profissional p ON p.id = a.id_profissional
@@ -179,6 +218,32 @@ const EVENT_COLUMNS = `ordem, tipo, ponteiro, coord_x, coord_y, instante, pressa
 
 // Mesmo lote de `drawing-repository.ts`: 90 eventos × 10 colunas, abaixo de 999 parâmetros.
 const EVENTS_PER_INSERT = 90;
+
+const RESULT_COLUMNS = `probabilidade, contribuicao_relogio, contribuicao_cubo,
+  contribuicao_trilhas, mapa_relogio, mapa_cubo, mapa_trilhas, versao_modelo, duracao_ms, data_hora`;
+
+type ResultRow = Omit<SyncModelResult, 'mapa_relogio' | 'mapa_cubo' | 'mapa_trilhas'> & {
+  mapa_relogio: Uint8Array;
+  mapa_cubo: Uint8Array;
+  mapa_trilhas: Uint8Array;
+};
+
+const markingKey = (marking: SyncMarking) =>
+  `${marking.acao}|${marking.tipo ?? ''}|${marking.data_hora}`;
+
+/** O último registro do histórico é a marcação de agora, como pede o gatilho da versão 12. */
+export function matchesLastMarking(
+  record: Pick<SyncAttendanceHeader, 'marcacao' | 'marcado_em'>,
+  last: SyncMarking | undefined,
+): boolean {
+  if (record.marcacao === null) return last === undefined || last.acao === 'desmarcar';
+  return (
+    last !== undefined &&
+    last.acao === 'marcar' &&
+    last.tipo === record.marcacao &&
+    last.data_hora === record.marcado_em
+  );
+}
 
 type ConsentRow = Omit<SyncConsent, 'assinatura_png' | 'cpf_responsavel'> & {
   assinatura_png: Uint8Array | null;
@@ -310,9 +375,62 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
         estado: attendance.estado as FinalAttendanceState,
         consentimento: await readConsent(id),
         tarefas: await readTasks(id),
+        resultado: await readResult(id),
+        marcacoes: await readMarkings(id),
       });
     }
     return attendances;
+  }
+
+  async function readResult(attendanceId: number): Promise<SyncModelResult | null> {
+    const row = await database.getFirstAsync<ResultRow>(
+      `SELECT ${RESULT_COLUMNS} FROM resultado_modelo WHERE id_avaliacao = ?`,
+      [attendanceId],
+    );
+    if (!row) return null;
+    return {
+      ...row,
+      mapa_relogio: bytesToBase64(row.mapa_relogio),
+      mapa_cubo: bytesToBase64(row.mapa_cubo),
+      mapa_trilhas: bytesToBase64(row.mapa_trilhas),
+    };
+  }
+
+  const readMarkings = (attendanceId: number) =>
+    database.getAllAsync<SyncMarking>(
+      'SELECT acao, tipo, data_hora FROM marcacao WHERE id_avaliacao = ? ORDER BY id',
+      [attendanceId],
+    );
+
+  async function insertResult(attendanceId: number, result: SyncModelResult) {
+    await database.runAsync(
+      `INSERT INTO resultado_modelo (id_avaliacao, ${RESULT_COLUMNS})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        attendanceId,
+        result.probabilidade,
+        result.contribuicao_relogio,
+        result.contribuicao_cubo,
+        result.contribuicao_trilhas,
+        base64ToBytes(result.mapa_relogio),
+        base64ToBytes(result.mapa_cubo),
+        base64ToBytes(result.mapa_trilhas),
+        result.versao_modelo,
+        result.duracao_ms,
+        result.data_hora,
+      ],
+    );
+  }
+
+  // O registro é de quem aplicou: o gatilho da versão 12 não aceita outro profissional.
+  async function insertMarkings(attendanceId: number, markings: SyncMarking[]) {
+    for (const marking of markings) {
+      await database.runAsync(
+        `INSERT INTO marcacao (id_avaliacao, acao, tipo, id_profissional, data_hora)
+         SELECT id, ?, ?, id_profissional, ? FROM avaliacao WHERE id = ?`,
+        [marking.acao, marking.tipo, marking.data_hora, attendanceId],
+      );
+    }
   }
 
   async function insertConsent(attendanceId: number, consent: SyncConsent) {
@@ -586,7 +704,9 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
            coalesce((SELECT sum(length(d.imagem_final)) FROM tarefa t
                       JOIN desenho d ON d.id_tarefa = t.id WHERE t.id_avaliacao = a.id), 0)
            + coalesce((SELECT length(c.assinatura_png) FROM consentimento c
-                        WHERE c.id_avaliacao = a.id), 0) AS bytes_imagens,
+                        WHERE c.id_avaliacao = a.id), 0)
+           + coalesce((SELECT length(r.mapa_relogio) + length(r.mapa_cubo) + length(r.mapa_trilhas)
+                        FROM resultado_modelo r WHERE r.id_avaliacao = a.id), 0) AS bytes_imagens,
            (SELECT count(*) FROM tarefa t JOIN evento_tracado e ON e.id_tarefa = t.id
              WHERE t.id_avaliacao = a.id) AS eventos
          FROM avaliacao a WHERE a.estado IN (${FINAL_STATES})
@@ -634,15 +754,22 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
       patientId: number,
     ): Promise<void> {
       const { lastInsertRowId: attendanceId } = await database.runAsync(
-        `INSERT INTO avaliacao (uuid, id_profissional, id_paciente, data_hora_inicio, estado, ativo,
-           exclusao, last_update, recebimento_pendente, ${STAMP_COLUMNS})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+        `INSERT INTO avaliacao (uuid, id_profissional, id_paciente, data_hora_inicio, estado,
+           tarefa_interrupcao, motivo_interrupcao, data_hora_interrupcao, marcacao, marcado_em,
+           marcado_por, ativo, exclusao, last_update, recebimento_pendente, ${STAMP_COLUMNS})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
         [
           record.uuid,
           professionalId,
           patientId,
           record.data_hora_inicio,
           record.estado,
+          record.tarefa_interrupcao,
+          record.motivo_interrupcao,
+          record.data_hora_interrupcao,
+          record.marcacao,
+          record.marcado_em,
+          record.marcacao === null ? null : professionalId,
           record.ativo,
           record.exclusao,
           record.last_update,
@@ -653,25 +780,65 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
       );
       if (record.consentimento) await insertConsent(attendanceId, record.consentimento);
       for (const task of record.tarefas) await insertTask(attendanceId, task);
+      // Depois das tarefas, como no tablet de origem, e ainda com `recebimento_pendente`.
+      if (record.resultado) await insertResult(attendanceId, record.resultado);
+      // A marcação de agora entrou no INSERT, que não passa pelos gatilhos da versão 12
+      // nem gera marca deste tablet; o histórico vem logo depois.
+      await insertMarkings(attendanceId, record.marcacoes);
       await database.runAsync('UPDATE avaliacao SET recebimento_pendente = 0 WHERE id = ?', [
         attendanceId,
       ]);
     },
 
-    /** Exclusão feita em outro tablet, com a marca de lá. */
-    async deleteAttendance(localId: number, record: SyncAttendance): Promise<void> {
+    /**
+     * Versão mais nova de uma avaliação que já está aqui: a marcação e a exclusão, com a
+     * marca de lá. O que falta do histórico da marcação entra antes, e na ordem de lá.
+     * Devolve `false`, sem gravar nada, se o histórico daqui terminaria em outra
+     * marcação: duas marcações feitas ao mesmo tempo, que ficam para análise.
+     */
+    async updateAttendance(localId: number, record: SyncAttendance): Promise<boolean> {
+      const local = await readMarkings(localId);
+      const seen = new Map<string, number>();
+      for (const marking of local) {
+        seen.set(markingKey(marking), (seen.get(markingKey(marking)) ?? 0) + 1);
+      }
+      const missing = record.marcacoes.filter((marking) => {
+        const left = seen.get(markingKey(marking)) ?? 0;
+        if (left === 0) return true;
+        seen.set(markingKey(marking), left - 1);
+        return false;
+      });
+      const last = missing.length > 0 ? missing[missing.length - 1] : local[local.length - 1];
+      if (!matchesLastMarking(record, last)) return false;
+
+      await insertMarkings(localId, missing);
       await database.runAsync(
-        `UPDATE avaliacao SET ativo = 0, exclusao = ?, last_update = ?, versao_hlc = ?, origem_id = ?,
-           origem_seq = ?
+        `UPDATE avaliacao SET marcacao = ?, marcado_em = ?,
+           marcado_por = CASE WHEN ? IS NULL THEN NULL ELSE id_profissional END,
+           ativo = ?, exclusao = ?, last_update = ?, versao_hlc = ?, origem_id = ?, origem_seq = ?
          WHERE id = ?`,
         [
-          record.exclusao ?? record.last_update,
+          record.marcacao,
+          record.marcado_em,
+          record.marcacao,
+          record.ativo,
+          // Sem data (banco antigo), a exclusão fica com a última alteração de lá.
+          record.ativo === 0 ? (record.exclusao ?? record.last_update) : record.exclusao,
           record.last_update,
           record.versao_hlc,
           record.origem_id,
           record.origem_seq,
           localId,
         ],
+      );
+      return true;
+    },
+
+    /** Gravação local, como `deletePatient`: o gatilho dá a marca nova. */
+    async deleteAttendance(localId: number, now: string, deletedAt: string): Promise<void> {
+      await database.runAsync(
+        'UPDATE avaliacao SET ativo = 0, exclusao = ?, last_update = ? WHERE id = ?',
+        [deletedAt, now, localId],
       );
     },
 

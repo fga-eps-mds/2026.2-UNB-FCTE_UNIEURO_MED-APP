@@ -6,6 +6,7 @@ import { createConsentRepository } from '@/db/consent-repository';
 import { createCpfProtector } from '@/db/cpf-protection';
 import { migrate, withEncryptedExclusiveTransaction } from '@/db/database';
 import { createDrawingRepository } from '@/db/drawing-repository';
+import { createMarkingRepository } from '@/db/marking-repository';
 import { createProfessionalRepository } from '@/db/professional-repository';
 import { createSyncRepository, type SyncOperations } from '@/db/sync-repository';
 
@@ -288,27 +289,97 @@ describe('gravação da avaliação recebida', () => {
     });
   });
 
-  it('a exclusão recebida guarda a marca de quem excluiu', async () => {
+  const stamp = {
+    versao_hlc: `${'9'.repeat(15)}-000000-${OTHER}`,
+    origem_id: OTHER,
+    origem_seq: 4,
+  };
+
+  it('a versão recebida guarda a exclusão e a marca de quem excluiu', async () => {
     await finish(await registerAnaWithJose());
     const [attendance] = await operations.listAttendances();
-    const stamp = {
-      versao_hlc: `${'9'.repeat(15)}-000000-${OTHER}`,
-      origem_id: OTHER,
-      origem_seq: 4,
-    };
 
-    await operations.deleteAttendance(1, {
-      ...attendance,
-      ativo: 0,
-      exclusao: '2026-11-11T09:00:00.000Z',
-      ...stamp,
-    });
+    await expect(
+      operations.updateAttendance(1, {
+        ...attendance,
+        ativo: 0,
+        exclusao: '2026-11-11T09:00:00.000Z',
+        ...stamp,
+      }),
+    ).resolves.toBe(true);
 
     expect((await operations.listAttendances())[0]).toMatchObject({
       ativo: 0,
       exclusao: '2026-11-11T09:00:00.000Z',
       ...stamp,
     });
+  });
+
+  it('a versão recebida traz a marcação e o histórico que faltam, na ordem de lá', async () => {
+    await finish(await registerAnaWithJose());
+    const [attendance] = await operations.listAttendances();
+    const marcacoes = [
+      { acao: 'marcar', tipo: 'teste', data_hora: '2026-11-11T09:00:00.000Z' },
+      { acao: 'desmarcar', tipo: null, data_hora: '2026-11-11T09:10:00.000Z' },
+      { acao: 'marcar', tipo: 'ensino', data_hora: '2026-11-11T09:20:00.000Z' },
+    ] as const;
+
+    await expect(
+      operations.updateAttendance(1, {
+        ...attendance,
+        marcacao: 'ensino',
+        marcado_em: '2026-11-11T09:20:00.000Z',
+        marcacoes: [...marcacoes],
+        ...stamp,
+      }),
+    ).resolves.toBe(true);
+
+    expect((await operations.listAttendances())[0]).toMatchObject({
+      marcacao: 'ensino',
+      marcado_em: '2026-11-11T09:20:00.000Z',
+      marcacoes,
+      ...stamp,
+    });
+    await expect(
+      database.getFirstAsync('SELECT marcado_por, id_profissional FROM avaliacao'),
+    ).resolves.toEqual({ marcado_por: 1, id_profissional: 1 });
+  });
+
+  it('não grava nada se o histórico daqui terminaria em outra marcação', async () => {
+    await finish(await registerAnaWithJose());
+    // Aqui o exame foi marcado e depois desmarcado; lá, só a marcação foi vista.
+    const markings = createMarkingRepository(async () => database);
+    await markings.marcarExame(1, 1, 'ensino', '2026-11-11T09:00:00.000Z');
+    await markings.desmarcarExame(1, 1, '2026-11-11T09:30:00.000Z');
+    const [attendance] = await operations.listAttendances();
+    const before = await database.getAllAsync('SELECT * FROM marcacao');
+
+    await expect(
+      operations.updateAttendance(1, {
+        ...attendance,
+        marcacao: 'ensino',
+        marcado_em: '2026-11-11T09:00:00.000Z',
+        marcacoes: [{ acao: 'marcar', tipo: 'ensino', data_hora: '2026-11-11T09:00:00.000Z' }],
+        ...stamp,
+      }),
+    ).resolves.toBe(false);
+
+    await expect(database.getAllAsync('SELECT * FROM marcacao')).resolves.toEqual(before);
+    expect((await operations.listAttendances())[0]).toMatchObject({
+      marcacao: null,
+      origem_seq: attendance.origem_seq,
+    });
+  });
+
+  it('a exclusão feita aqui ganha a marca deste tablet', async () => {
+    await finish(await registerAnaWithJose());
+    const [before] = await operations.listAttendances();
+
+    await operations.deleteAttendance(1, '2026-11-12T10:00:00.000Z', '2026-11-11T09:00:00.000Z');
+
+    const [after] = await operations.listAttendances();
+    expect(after).toMatchObject({ ativo: 0, exclusao: '2026-11-11T09:00:00.000Z' });
+    expect(after.origem_seq).toBeGreaterThan(before.origem_seq);
   });
 });
 

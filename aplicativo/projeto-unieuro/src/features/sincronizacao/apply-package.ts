@@ -3,6 +3,7 @@ import type {
   IdentityTable,
   Local,
   SyncAttendance,
+  SyncAttendanceHeader,
   SyncOperations,
   SyncPatient,
   SyncProfessional,
@@ -94,12 +95,29 @@ const PATIENT: Spec<SyncPatient> = {
 
 const ATTENDANCE_TABLE = 'avaliacao';
 
+/** O que ainda muda na avaliação finalizada: a marcação (#58) e a exclusão lógica. */
+const ATTENDANCE: Spec<SyncAttendanceHeader> = {
+  table: ATTENDANCE_TABLE,
+  fields: ['marcacao', 'marcado_em', 'ativo', 'exclusao'],
+  losingData: (record) => ({
+    marcacao: record.marcacao,
+    marcado_em: record.marcado_em,
+    ativo: record.ativo,
+    exclusao: record.exclusao,
+    last_update: record.last_update,
+    ...origin(record),
+  }),
+};
+
 // O que não muda depois de finalizada. A exclusão lógica fica de fora.
 const FINAL_ATTENDANCE_FIELDS = [
   'profissional_uuid',
   'paciente_uuid',
   'data_hora_inicio',
   'estado',
+  'tarefa_interrupcao',
+  'motivo_interrupcao',
+  'data_hora_interrupcao',
 ] as const;
 
 const sameContent = <T extends Versioned>(spec: Spec<T>, a: T, b: T) =>
@@ -387,7 +405,7 @@ async function applyPatient(context: Context, incoming: SyncPatient) {
  * Só chegam avaliações finalizadas, inteiras. Profissional e paciente vêm pelo
  * uuid; se algum não existir aqui, a avaliação vai para a quarentena.
  *
- * A avaliação que já existe aqui não muda: só a exclusão lógica é aplicada. Uma
+ * Na avaliação que já existe aqui, só a marcação e a exclusão lógica mudam. Uma
  * versão com outro conteúdo não deveria existir, porque só o tablet de origem
  * finaliza a avaliação. Se chegar, fica para análise.
  */
@@ -416,10 +434,27 @@ async function applyAttendance(context: Context, received: SyncAttendance) {
     await quarantine(context, ATTENDANCE_TABLE, incoming, 'avaliacao_finalizada');
     return;
   }
-  if (local.ativo === 1 && incoming.ativo === 0) {
-    await operations.deleteAttendance(local.id, incoming);
+
+  // Marcação e exclusão: vence a versão mais recente, como no cadastro, e a exclusão
+  // vence sempre.
+  const winner = await newestVersion(context, ATTENDANCE, local, incoming);
+  if (winner === 'incoming') {
+    if (!(await operations.updateAttendance(local.id, incoming))) {
+      await quarantine(context, ATTENDANCE_TABLE, incoming, 'marcacao_divergente');
+      return;
+    }
     summary.attendances.updated += 1;
   }
+
+  const deleted = await keepDeletion(
+    context,
+    winner,
+    local,
+    incoming,
+    (record) => record.exclusao,
+    operations.deleteAttendance,
+  );
+  if (deleted && winner !== 'incoming') summary.attendances.updated += 1;
 }
 
 /** Soma os resumos dos lotes de uma mesma troca. */

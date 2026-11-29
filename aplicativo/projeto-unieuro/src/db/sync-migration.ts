@@ -16,19 +16,24 @@
  * Use exclusão lógica: `ativo = 0` e a data em `desativacao` (profissional) ou
  * `exclusao` (paciente e avaliação). A exclusão é uma alteração comum e viaja.
  *
- * A avaliação viaja inteira e só depois de finalizada (concluída ou cancelada). A
- * interrompida não é final: a #25 deixa retomá-la, e ela fica no tablet como a que
- * está em andamento. Consentimento, tarefas, desenhos e traçado vão junto dela e não têm
- * marca própria. Finalizada, ela não muda mais, nem as tabelas ligadas a ela: só a
- * exclusão lógica continua possível. Por isso o fluxo que conclui a avaliação
- * precisa gravar os desenhos antes de mudar o estado. `recebimento_pendente` só é
- * 1 enquanto a sincronização grava uma avaliação recebida e as tabelas dela.
+ * A avaliação viaja inteira e só depois de finalizada (concluída, interrompida ou
+ * cancelada), com os dados da desistência. Consentimento, tarefas, desenhos, traçado,
+ * resultado do modelo e histórico da marcação (#58) vão junto dela e não têm marca
+ * própria. Finalizada, ela não muda mais, nem as tabelas ligadas a ela: só a exclusão
+ * lógica e a marcação continuam possíveis, e as duas geram versão nova da avaliação. Por isso o fluxo que conclui a
+ * avaliação precisa gravar os desenhos antes de mudar o estado. `recebimento_pendente`
+ * só é 1 enquanto a sincronização grava uma avaliação recebida e as tabelas dela.
+ *
+ * Exceção: a interrompida pode voltar a `em_andamento` no tablet em que foi
+ * interrompida, pelo "Retomar exame" da tela que abre logo depois da desistência
+ * (#25). Essa tela só existe antes de o profissional voltar ao menu, e a
+ * sincronização só começa pelo menu: o exame retomado nunca é um que já viajou.
  *
  * Se uma migração futura recriar uma destas tabelas, recrie também os gatilhos.
  */
 
 /** Estados em que a avaliação viaja e não muda mais. */
-export const FINAL_ATTENDANCE_STATES = ['concluida', 'cancelada'] as const;
+export const FINAL_ATTENDANCE_STATES = ['concluida', 'interrompida', 'cancelada'] as const;
 
 const FINAL_STATES_SQL = FINAL_ATTENDANCE_STATES.map((state) => `'${state}'`).join(', ');
 
@@ -130,12 +135,29 @@ BEGIN
 END;
 `;
 
+/** Campos da avaliação que não mudam depois de finalizada. */
+const LOCKED_ATTENDANCE_COLUMNS = [
+  'id_profissional',
+  'id_paciente',
+  'data_hora_inicio',
+  'estado',
+  'tarefa_interrupcao',
+  'motivo_interrupcao',
+  'data_hora_interrupcao',
+];
+
+const changed = (columns: string[]) =>
+  columns.map((column) => `NEW.${column} IS NOT OLD.${column}`).join(' OR ');
+
+// A retomada da #25: só o estado muda, e só no tablet em que o exame parou.
+const RESUMING = `(OLD.estado = 'interrompida' AND NEW.estado = 'em_andamento'
+    AND OLD.origem_id = ${LOCAL_DEVICE}
+    AND NOT (${changed(LOCKED_ATTENDANCE_COLUMNS.filter((column) => column !== 'estado'))}))`;
+
 const FINALIZED_ATTENDANCE_LOCK = `
 CREATE TRIGGER IF NOT EXISTS avaliacao_finalizada_imutavel
-BEFORE UPDATE OF id_profissional, id_paciente, data_hora_inicio, estado ON avaliacao
-WHEN ${isClosed('OLD')} AND (
-    NEW.id_profissional IS NOT OLD.id_profissional OR NEW.id_paciente IS NOT OLD.id_paciente
-    OR NEW.data_hora_inicio IS NOT OLD.data_hora_inicio OR NEW.estado IS NOT OLD.estado)
+BEFORE UPDATE OF ${LOCKED_ATTENDANCE_COLUMNS.join(', ')} ON avaliacao
+WHEN ${isClosed('OLD')} AND (${changed(LOCKED_ATTENDANCE_COLUMNS)}) AND NOT ${RESUMING}
 BEGIN
     SELECT RAISE(ABORT, 'avaliacao finalizada nao pode mudar');
 END;
@@ -161,6 +183,26 @@ ${lockTrigger('desenho', 'UPDATE', `${closedAttendanceOfTask('OLD.id_tarefa')} O
 ${lockTrigger('desenho', 'DELETE', closedAttendanceOfTask('OLD.id_tarefa'))}
 
 ${lockTrigger('evento_tracado', 'INSERT', closedAttendanceOfTask('NEW.id_tarefa'))}
+`;
+
+/**
+ * O gatilho da versão 13 só aceita resultado de exame que ainda espera o modelo. O
+ * exame concluído que chega de outro tablet traz o resultado de lá: ele entra
+ * enquanto a sincronização grava a avaliação (`recebimento_pendente = 1`), e só nela.
+ * Fora disso, a regra continua a da versão 13.
+ */
+const RECEIVED_RESULT = `
+DROP TRIGGER IF EXISTS resultado_modelo_exame_aguardando;
+
+CREATE TRIGGER resultado_modelo_exame_aguardando
+BEFORE INSERT ON resultado_modelo
+WHEN (SELECT estado FROM avaliacao WHERE id = NEW.id_avaliacao)
+    NOT IN ('processando_resultado', 'erro_inferencia')
+  AND NOT coalesce((SELECT estado = 'concluida' AND recebimento_pendente = 1
+    FROM avaliacao WHERE id = NEW.id_avaliacao), 0)
+BEGIN
+    SELECT RAISE(ABORT, 'resultado so para exame que espera o modelo');
+END;
 `;
 
 // Registros antigos viram gravações deste tablet. O contador é único para as três tabelas.
@@ -287,6 +329,9 @@ ${syncTriggers('avaliacao', [
   'estado',
   'ativo',
   'exclusao',
+  'marcacao',
+  'marcado_em',
 ])}
 ${FINALIZED_ATTENDANCE_LOCK}
+${RECEIVED_RESULT}
 `;

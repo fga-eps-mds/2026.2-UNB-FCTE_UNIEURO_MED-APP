@@ -499,10 +499,64 @@ describe('atendimento', () => {
   });
 
   it('a mesma avaliação recebida de novo não muda nada', async () => {
-    const summary = await apply({ avaliacoes: [{ ...attendance, ...fromOther(1, FUTURE) }] });
+    const summary = await apply({ avaliacoes: [attendance] });
 
     expect(summary).toMatchObject({ quarantined: 0, attendances: { inserted: 0, updated: 0 } });
     expect(await conflicts()).toEqual([]);
+  });
+
+  it('a mesma avaliação com marca mais nova só fica com a marca de lá, sem conflito', async () => {
+    const summary = await apply({ avaliacoes: [{ ...attendance, ...fromOther(1, FUTURE) }] });
+
+    expect(summary).toMatchObject({ quarantined: 0, conflicts: 0, attendances: { updated: 1 } });
+    expect((await operations.listAttendances())[0]).toEqual({
+      ...attendance,
+      ...fromOther(1, FUTURE),
+    });
+  });
+
+  it('a marcação mais nova de lá chega com o histórico', async () => {
+    const marcacoes = [
+      { acao: 'marcar' as const, tipo: 'teste' as const, data_hora: '2026-11-11T09:00:00.000Z' },
+    ];
+    const summary = await apply({
+      avaliacoes: [
+        {
+          ...attendance,
+          marcacao: 'teste',
+          marcado_em: '2026-11-11T09:00:00.000Z',
+          marcacoes,
+          ...fromOther(1, FUTURE),
+        },
+      ],
+    });
+
+    expect(summary.attendances.updated).toBe(1);
+    expect((await operations.listAttendances())[0]).toMatchObject({
+      marcacao: 'teste',
+      marcacoes,
+    });
+  });
+
+  it('a marcação mais antiga de lá não desfaz a daqui e fica registrada como perdedora', async () => {
+    const versaoDaqui = (await operations.listAttendances())[0];
+    const summary = await apply({
+      avaliacoes: [
+        {
+          ...attendance,
+          marcacao: 'teste',
+          marcado_em: '2026-11-11T09:00:00.000Z',
+          marcacoes: [{ acao: 'marcar', tipo: 'teste', data_hora: '2026-11-11T09:00:00.000Z' }],
+          ...fromOther(1, PAST),
+        },
+      ],
+    });
+
+    expect(summary).toMatchObject({ conflicts: 1, attendances: { updated: 0 } });
+    expect((await operations.listAttendances())[0]).toEqual(versaoDaqui);
+    expect(await conflicts()).toEqual([
+      expect.objectContaining({ tipo: 'versao_perdedora', tabela: 'avaliacao' }),
+    ]);
   });
 
   it('a exclusão da avaliação é aplicada com a marca de quem excluiu', async () => {
@@ -531,8 +585,13 @@ describe('atendimento', () => {
 
     const summary = await apply({ avaliacoes: [{ ...attendance, ...fromOther(1, FUTURE) }] });
 
-    expect(summary.attendances.updated).toBe(0);
-    expect((await operations.listAttendances())[0].ativo).toBe(0);
+    // A versão de lá é aplicada, e a exclusão daqui é gravada de novo, com marca daqui.
+    expect(summary.attendances.updated).toBe(1);
+    expect((await operations.listAttendances())[0]).toMatchObject({
+      ativo: 0,
+      exclusao: DESATIVADA_EM,
+    });
+    expect((await operations.listAttendances())[0].origem_id).not.toBe(OTHER);
   });
 
   it('o profissional ou o paciente que viajam pelo uuid antigo são encontrados pelo alias', async () => {

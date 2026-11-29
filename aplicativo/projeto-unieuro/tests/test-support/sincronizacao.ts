@@ -2,6 +2,8 @@ import { createAttendanceRepository, type PatientRecord } from '@/db/attendance-
 import { createConsentRepository } from '@/db/consent-repository';
 import { createDrawingRepository, type TaskType } from '@/db/drawing-repository';
 import { nextHlc } from '@/db/hlc';
+import { createInterruptionRepository } from '@/db/interruption-repository';
+import { createModelResultRepository, type ModelResultRecord } from '@/db/model-result-repository';
 import { createSyncRepository, type VersionVector } from '@/db/sync-repository';
 import {
   createSyncService,
@@ -85,6 +87,20 @@ export type OpcoesDoAtendimento = {
   desfecho?: Desfecho;
   /** Aceite pelo responsável legal, com o CPF dele. */
   peloResponsavel?: boolean;
+  /** Na concluída: conclui pelo modelo, que grava o resultado (#12). */
+  comResultado?: boolean;
+};
+
+const mapa = (base: number) => Float32Array.from({ length: 64 }, (_, i) => base + i / 100);
+
+/** Resultado do modelo das avaliações concluídas com `comResultado`. */
+export const RESULTADO: ModelResultRecord = {
+  probability: 0.73,
+  contributions: { relogio: 0.4, cubo: 0.25, trilhas: 0.35 },
+  maps: { relogio: mapa(0), cubo: mapa(1), trilhas: mapa(2) },
+  modelVersion: 'med-modelo-1.0.0',
+  durationMs: 840,
+  calculatedAt: '2026-10-09T14:55:00.000Z',
 };
 
 /**
@@ -94,7 +110,11 @@ export type OpcoesDoAtendimento = {
 export async function finalizar(
   tablet: TabletSincronizavel,
   attendanceId: number,
-  { desfecho = 'concluida', peloResponsavel = false }: OpcoesDoAtendimento = {},
+  {
+    desfecho = 'concluida',
+    peloResponsavel = false,
+    comResultado = false,
+  }: OpcoesDoAtendimento = {},
 ): Promise<void> {
   if (desfecho === 'aberta') return;
   const open = async () => tablet.database;
@@ -142,11 +162,38 @@ export async function finalizar(
       encerraExame: false,
     });
   }
+  if (desfecho === 'interrompida') {
+    // Desistência na tarefa 2, pelo repositório da #25, que grava os dados dela.
+    const { id_profissional } = (await tablet.database.getFirstAsync<{ id_profissional: number }>(
+      'SELECT id_profissional FROM avaliacao WHERE id = ?',
+      [attendanceId],
+    ))!;
+    await createInterruptionRepository(open).interromper({
+      atendimentoId: attendanceId,
+      profissionalId: id_profissional,
+      tarefa: 2,
+      motivo: 'cansaco',
+      interrompidoEm: DESISTIU_EM,
+    });
+    return;
+  }
+  if (desfecho === 'concluida' && comResultado) {
+    // Como no aplicativo: o exame espera o modelo, e o resultado o conclui.
+    await tablet.database.runAsync(
+      "UPDATE avaliacao SET estado = 'processando_resultado' WHERE id = ?",
+      [attendanceId],
+    );
+    await createModelResultRepository(open).saveResult(attendanceId, RESULTADO);
+    return;
+  }
   await tablet.database.runAsync('UPDATE avaliacao SET estado = ? WHERE id = ?', [
     desfecho,
     attendanceId,
   ]);
 }
+
+/** Data e hora da desistência das avaliações interrompidas destes testes. */
+export const DESISTIU_EM = '2026-10-09T14:50:00.000Z';
 
 /** Abre a avaliação e a finaliza (concluída, por padrão). Devolve o `id` local. */
 export async function atender(
@@ -261,7 +308,7 @@ export async function aplicarDireto(para: TabletSincronizavel, json: string) {
  */
 export async function estado(tablet: TabletSincronizavel) {
   const { database } = tablet;
-  const finalizada = "a.estado IN ('concluida', 'cancelada')";
+  const finalizada = "a.estado IN ('concluida', 'interrompida', 'cancelada')";
   return {
     profissionais: await database.getAllAsync(
       `SELECT uuid, nome, email, crm_numero, uf_crm, senha_hash, criacao, last_update, ativo, desativacao,
@@ -275,12 +322,30 @@ export async function estado(tablet: TabletSincronizavel) {
     ),
     atendimentos: await database.getAllAsync(
       `SELECT a.uuid, p.uuid AS profissional_uuid, pa.uuid AS paciente_uuid, a.data_hora_inicio,
-         a.estado, a.ativo, a.exclusao, a.last_update, a.versao_hlc, a.origem_id, a.origem_seq
+         a.estado, a.tarefa_interrupcao, a.motivo_interrupcao, a.data_hora_interrupcao,
+         a.marcacao, a.marcado_em, m.uuid AS marcado_por_uuid, a.ativo, a.exclusao, a.last_update,
+         a.versao_hlc, a.origem_id, a.origem_seq
        FROM avaliacao a
        JOIN profissional p ON p.id = a.id_profissional
        JOIN paciente pa ON pa.id = a.id_paciente
+       LEFT JOIN profissional m ON m.id = a.marcado_por
        WHERE ${finalizada}
        ORDER BY a.uuid`,
+    ),
+    resultados: await database.getAllAsync(
+      `SELECT a.uuid, r.probabilidade, r.contribuicao_relogio, r.contribuicao_cubo,
+         r.contribuicao_trilhas, r.mapa_relogio, r.mapa_cubo, r.mapa_trilhas, r.versao_modelo,
+         r.duracao_ms, r.data_hora
+       FROM resultado_modelo r JOIN avaliacao a ON a.id = r.id_avaliacao
+       WHERE ${finalizada}
+       ORDER BY a.uuid`,
+    ),
+    marcacoes: await database.getAllAsync(
+      `SELECT a.uuid, m.acao, m.tipo, p.uuid AS profissional_uuid, m.data_hora
+       FROM marcacao m JOIN avaliacao a ON a.id = m.id_avaliacao
+       JOIN profissional p ON p.id = m.id_profissional
+       WHERE ${finalizada}
+       ORDER BY a.uuid, m.id`,
     ),
     consentimentos: await database.getAllAsync(
       `SELECT a.uuid, c.versao_tcle, c.aceito, c.assinado_por, c.assinatura_png, c.data_hora,

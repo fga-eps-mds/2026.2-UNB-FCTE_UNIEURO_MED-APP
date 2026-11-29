@@ -1,11 +1,14 @@
-import { isBase64 } from '@/db/base64';
+import { base64ToBytes, isBase64 } from '@/db/base64';
 import { parseHlc } from '@/db/hlc';
 import { FINAL_ATTENDANCE_STATES } from '@/db/sync-migration';
-import type {
-  FinalAttendanceState,
-  SyncAlias,
-  SyncAttendance,
-  SyncConsent,
+import {
+  matchesLastMarking,
+  type FinalAttendanceState,
+  type SyncAlias,
+  type SyncAttendance,
+  type SyncConsent,
+  type SyncMarking,
+  type SyncModelResult,
   SyncPatient,
   SyncProfessional,
   SyncTask,
@@ -63,6 +66,9 @@ const SEXES = ['feminino', 'masculino'];
 // Só os estados finais viajam: os outros ainda podem mudar no tablet de origem.
 const ATTENDANCE_STATES: readonly string[] = FINAL_ATTENDANCE_STATES;
 const SIGNERS = ['paciente', 'responsavel_legal'];
+// Mesmas regras dos CHECK da desistência na tabela `avaliacao` (#25).
+const INTERRUPTION_REASONS = ['cansaco', 'nao_quis_continuar', 'mal_estar', 'outro'];
+const MARKING_TYPES = ['teste', 'ensino'];
 // Mesmas regras dos CHECK das tabelas `tarefa` e `evento_tracado`.
 const TASK_ORDER: Record<string, number> = { relogio: 1, cubo: 2, trilhas: 3 };
 const POINT_EVENTS = ['inicio', 'ponto'];
@@ -490,6 +496,87 @@ function validateTask(value: unknown): SyncTask | null {
 }
 
 /**
+ * Desistência (#25): sem nenhum dado, ou com a tarefa (1 a 3), a data e um motivo
+ * conhecido ou nenhum. A interrompida precisa dela; a que foi retomada e concluída
+ * continua com a última, porque a retomada não a apaga.
+ */
+function isValidInterruption(value: Record<string, unknown>): boolean {
+  const { tarefa_interrupcao: task, motivo_interrupcao: reason } = value;
+  const date = value.data_hora_interrupcao;
+  if (task === null && reason === null && date === null) return value.estado !== 'interrompida';
+  return (
+    Number.isInteger(task) &&
+    (task as number) >= 1 &&
+    (task as number) <= 3 &&
+    isFilled(date) &&
+    (reason === null || INTERRUPTION_REASONS.includes(reason as string))
+  );
+}
+
+// Mesmas regras dos CHECK da tabela `resultado_modelo` (#12): 64 células em float32.
+const MAP_BYTES = 256;
+
+const isMap = (value: unknown) => isBase64(value) && base64ToBytes(value).length === MAP_BYTES;
+
+function validateResult(value: unknown): SyncModelResult | null {
+  if (!isObject(value)) return null;
+  const valid =
+    isNumber(value.probabilidade) &&
+    value.probabilidade >= 0 &&
+    value.probabilidade <= 1 &&
+    isNumber(value.contribuicao_relogio) &&
+    isNumber(value.contribuicao_cubo) &&
+    isNumber(value.contribuicao_trilhas) &&
+    isMap(value.mapa_relogio) &&
+    isMap(value.mapa_cubo) &&
+    isMap(value.mapa_trilhas) &&
+    isFilled(value.versao_modelo) &&
+    isCount(value.duracao_ms) &&
+    isFilled(value.data_hora);
+  if (!valid) return null;
+
+  return {
+    probabilidade: value.probabilidade as number,
+    contribuicao_relogio: value.contribuicao_relogio as number,
+    contribuicao_cubo: value.contribuicao_cubo as number,
+    contribuicao_trilhas: value.contribuicao_trilhas as number,
+    mapa_relogio: value.mapa_relogio as string,
+    mapa_cubo: value.mapa_cubo as string,
+    mapa_trilhas: value.mapa_trilhas as string,
+    versao_modelo: value.versao_modelo as string,
+    duracao_ms: value.duracao_ms as number,
+    data_hora: value.data_hora as string,
+  };
+}
+
+// Mesmas regras dos CHECK da tabela `marcacao` (#58).
+function isMarking(value: unknown): value is SyncMarking {
+  if (!isObject(value) || !isFilled(value.data_hora)) return false;
+  if (value.acao === 'marcar') return MARKING_TYPES.includes(value.tipo as string);
+  return value.acao === 'desmarcar' && value.tipo === null;
+}
+
+/**
+ * Marcação de agora e histórico: teste ou ensino com a data, ou nenhuma, e o
+ * último registro do histórico precisa ser ela.
+ */
+function isValidMarking(value: Record<string, unknown>): boolean {
+  const { marcacao, marcado_em: markedAt, marcacoes: history } = value;
+  const current =
+    (marcacao === null && markedAt === null) ||
+    (MARKING_TYPES.includes(marcacao as string) && isFilled(markedAt));
+  return (
+    current &&
+    Array.isArray(history) &&
+    history.every(isMarking) &&
+    matchesLastMarking(
+      { marcacao: marcacao as SyncAttendance['marcacao'], marcado_em: markedAt as string | null },
+      history[history.length - 1],
+    )
+  );
+}
+
+/**
  * A avaliação só vale inteira: se o consentimento ou qualquer tarefa for
  * inválido, ela toda é recusada.
  */
@@ -497,12 +584,18 @@ export function validateAttendance(value: unknown): SyncAttendance | null {
   if (!isObject(value)) return null;
   const consent = value.consentimento === null ? null : validateConsent(value.consentimento);
   const tasks = Array.isArray(value.tarefas) ? value.tarefas.map(validateTask) : null;
+  // Só a concluída tem resultado: é o modelo que conclui o exame.
+  const result = value.resultado === null ? null : validateResult(value.resultado);
+  const validResult = value.resultado === null || (result !== null && value.estado === 'concluida');
   const valid =
     isUuid(value.uuid) &&
     isUuid(value.profissional_uuid) &&
     isUuid(value.paciente_uuid) &&
     isFilled(value.data_hora_inicio) &&
     ATTENDANCE_STATES.includes(value.estado as string) &&
+    isValidInterruption(value) &&
+    isValidMarking(value) &&
+    validResult &&
     isFlag(value.ativo) &&
     isOptionalFilled(value.exclusao) &&
     isText(value.last_update) &&
@@ -519,11 +612,22 @@ export function validateAttendance(value: unknown): SyncAttendance | null {
     paciente_uuid: value.paciente_uuid as string,
     data_hora_inicio: value.data_hora_inicio as string,
     estado: value.estado as FinalAttendanceState,
+    tarefa_interrupcao: value.tarefa_interrupcao as number | null,
+    motivo_interrupcao: value.motivo_interrupcao as string | null,
+    data_hora_interrupcao: value.data_hora_interrupcao as string | null,
+    marcacao: value.marcacao as SyncAttendance['marcacao'],
+    marcado_em: value.marcado_em as string | null,
     ativo: value.ativo as number,
     exclusao: value.exclusao as string | null,
     last_update: value.last_update as string,
     consentimento: consent,
     tarefas: tasks as SyncTask[],
+    resultado: result,
+    marcacoes: (value.marcacoes as SyncMarking[]).map((marking) => ({
+      acao: marking.acao,
+      tipo: marking.tipo,
+      data_hora: marking.data_hora,
+    })),
     versao_hlc: value.versao_hlc as string,
     origem_id: value.origem_id as string,
     origem_seq: value.origem_seq as number,
