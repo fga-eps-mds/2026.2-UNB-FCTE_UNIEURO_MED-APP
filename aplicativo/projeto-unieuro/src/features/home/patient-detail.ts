@@ -4,14 +4,15 @@
  * Os dados vêm do registro do atendimento (#7). Este módulo converte e formata,
  * sem saber onde eles estão guardados.
  */
+import { ROTULO_MARCACAO, lerMarcacao, type TipoMarcacao } from '@/features/avaliacao/marcacao';
 import {
-  EXAM_STATUS_LABEL,
-  EXAM_STATUS_TONE,
+  describeExamState,
   formatDate,
   toExamStatus,
   type ExamStatus,
   type ExamTone,
 } from '@/features/home/patients';
+import { temResultado } from '@/features/resultado/resultado';
 
 /**
  * Paciente com os exames do profissional, como o repositório do atendimento
@@ -26,8 +27,18 @@ export type PatientWithExams = {
   birthDate: string;
   schoolingYears: number;
   sex: 'feminino' | 'masculino' | null;
-  /** `appliedBy` só vem na consulta do superusuário (#49). */
-  exams: { id: number; startedAt: string; state: string; appliedBy?: string }[];
+  /**
+   * `appliedBy` só vem na consulta do superusuário (#49). `professionalId` é quem
+   * aplicou, e `marking`, a marcação de teste ou ensino (#58).
+   */
+  exams: {
+    id: number;
+    startedAt: string;
+    state: string;
+    appliedBy?: string;
+    professionalId: number;
+    marking: string | null;
+  }[];
 };
 
 export type PatientDetailRepository = {
@@ -66,25 +77,20 @@ export type PatientExam = {
   startedAt: string;
   /** Quem aplicou o exame, quando não foi o profissional da sessão (#49). */
   appliedBy?: string;
+  /** Profissional que aplicou: só ele marca ou desmarca o exame (#58). */
+  professionalId: number;
+  /** Teste ou material de ensino, ou `null` sem marcação (#58). */
+  marking: TipoMarcacao | null;
   /** Desfecho do exame, ou `null` enquanto ele não terminou. */
   status: ExamStatus | null;
   /** Texto da situação, que existe também para o exame que ainda não terminou. */
   label: string;
   tone: ExamTone;
+  /** O exame já tem os três desenhos, e o resultado pode ser aberto (#14). */
+  hasResult: boolean;
 };
 
 export type PatientDetail = Omit<PatientWithExams, 'exams'> & { exams: PatientExam[] };
-
-// Situação dos exames que ainda não terminaram. Os que terminaram usam o rótulo
-// da lista de pacientes, para a mesma situação ter sempre o mesmo texto.
-const UNFINISHED_LABEL: Record<string, string> = {
-  aguardando_consentimento: 'Aguardando o termo',
-  em_andamento: 'Em andamento',
-  processando_resultado: 'Processando',
-  erro_inferencia: 'Erro ao calcular',
-};
-
-const UNKNOWN_LABEL = 'Situação desconhecida';
 
 export const SEX_LABEL = {
   feminino: 'Feminino',
@@ -92,21 +98,16 @@ export const SEX_LABEL = {
   none: 'Não informado',
 } as const;
 
-// O erro ao calcular é o único exame não terminado que pede ação; os demais só
-// informam em que ponto o exame está.
-function toneOf(status: ExamStatus | null, state: string): ExamTone {
-  if (status) return EXAM_STATUS_TONE[status];
-  return state === 'erro_inferencia' ? 'error' : 'info';
-}
-
 function toPatientExam(exam: PatientWithExams['exams'][number]): PatientExam {
   const status = toExamStatus(exam.state);
   return {
     id: exam.id,
     startedAt: exam.startedAt,
+    professionalId: exam.professionalId,
+    marking: lerMarcacao(exam.marking),
     status,
-    label: status ? EXAM_STATUS_LABEL[status] : (UNFINISHED_LABEL[exam.state] ?? UNKNOWN_LABEL),
-    tone: toneOf(status, exam.state),
+    ...describeExamState(exam.state),
+    hasResult: temResultado(exam.state),
     ...(exam.appliedBy === undefined ? {} : { appliedBy: exam.appliedBy }),
   };
 }
@@ -158,5 +159,10 @@ function formatTime(isoDateTime: string): string {
  */
 export function describeExamForReader(exam: PatientExam, professionalName: string): string {
   const when = `${formatDate(exam.startedAt)} às ${formatTime(exam.startedAt)}`;
-  return `${when}, aplicado por ${professionalName}, ${exam.label}`;
+  const marking = exam.marking ? `, marcado como ${ROTULO_MARCACAO[exam.marking]}` : '';
+  return `${when}, aplicado por ${professionalName}, ${exam.label}${marking}`;
 }
+
+/** Só quem aplicou o exame pode marcá-lo ou desmarcá-lo; o superusuário só vê (#58). */
+export const canMarkExam = (exam: PatientExam, viewerId: number) =>
+  exam.professionalId === viewerId;
