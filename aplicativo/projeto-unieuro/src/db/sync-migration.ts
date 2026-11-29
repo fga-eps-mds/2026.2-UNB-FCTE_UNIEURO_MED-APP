@@ -12,6 +12,9 @@
  * Os gatilhos marcam toda gravação local, para nada ficar fora da
  * sincronização. Gravação que já vem marcada de outro tablet não é remarcada.
  *
+ * O perfil de superusuário (#49) viaja com o profissional, e quem o concedeu vai pelo `uuid`.
+ * Ele nunca é retirado: se a pessoa é superusuária em um dos tablets, fica nos dois.
+ *
  * DELETE é bloqueado: um registro apagado voltaria na próxima sincronização.
  * Use exclusão lógica: `ativo = 0` e a data em `desativacao` (profissional) ou
  * `exclusao` (paciente e avaliação). A exclusão é uma alteração comum e viaja.
@@ -312,6 +315,9 @@ ${syncTriggers('profissional', [
   'ativo',
   'desativacao',
   'criacao',
+  // A promoção a superusuário (#49) viaja. `superusuario_por` muda junto com o perfil;
+  // sozinho, ele só muda quando a sincronização liga quem concedeu, que já veio de lá.
+  'perfil',
 ])}
 ${syncTriggers('paciente', [
   'nome',

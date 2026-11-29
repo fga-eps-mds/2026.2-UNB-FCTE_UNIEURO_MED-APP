@@ -270,6 +270,23 @@ describe('exclusão', () => {
     expect((await stampOf('profissional'))!.origem_seq).toBe(2);
   });
 
+  it('a promoção a superusuário gera marca, e ligar só quem concedeu não gera (#49)', async () => {
+    await insertProfessional();
+    await insertProfessional('bruno.lima@unieuro.com.br', '54321');
+    const bruno = "email = 'bruno.lima@unieuro.com.br'";
+    const before = await stampOf('profissional', bruno);
+
+    await database.runAsync(`UPDATE profissional SET perfil = 'superusuario' WHERE ${bruno}`);
+    const promoted = await stampOf('profissional', bruno);
+    await database.runAsync(
+      `UPDATE profissional SET superusuario_por =
+         (SELECT id FROM profissional WHERE email = 'ana.souza@unieuro.com.br') WHERE ${bruno}`,
+    );
+
+    expect(promoted!.origem_seq).toBeGreaterThan(before!.origem_seq);
+    expect(await stampOf('profissional', bruno)).toEqual(promoted);
+  });
+
   it.each(['paciente', 'avaliacao'])(
     'a tabela %s nasce ativa e a exclusão lógica gera marca',
     async (table) => {
