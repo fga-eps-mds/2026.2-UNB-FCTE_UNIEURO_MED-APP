@@ -70,7 +70,9 @@ Estas regras vêm da avaliação da R1 (Ata 08, 02/10/2026) e valem para todo PR
   "Retomar exame" da #25, que volta a interrompida para `em_andamento` só no tablet em
   que ela parou. A avaliação viaja com o resultado do modelo e o histórico da marcação
   (#58); depois de finalizada, só a marcação e a exclusão lógica mudam, e as duas viajam
-  como versão nova.
+  como versão nova. O perfil de superusuário (#49) viaja com o profissional, e quem o
+  concedeu vai pelo `uuid`. Ele nunca é retirado na sincronização: se a pessoa é
+  superusuária em um dos tablets, fica nos dois, como a desativação.
 - Os repositórios recebem por injeção a função que abre o banco
   (`createProfessionalRepository(open)`), o que permite testá-los com banco real.
 - **Telas do paciente** (termo de consentimento, instrução, tarefas, tela final, exame

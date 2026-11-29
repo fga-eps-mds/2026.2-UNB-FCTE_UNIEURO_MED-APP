@@ -311,9 +311,11 @@ export async function estado(tablet: TabletSincronizavel) {
   const finalizada = "a.estado IN ('concluida', 'interrompida', 'cancelada')";
   return {
     profissionais: await database.getAllAsync(
-      `SELECT uuid, nome, email, crm_numero, uf_crm, senha_hash, criacao, last_update, ativo, desativacao,
-         versao_hlc, origem_id, origem_seq
-       FROM profissional ORDER BY uuid`,
+      `SELECT p.uuid, p.nome, p.email, p.crm_numero, p.uf_crm, p.senha_hash, p.criacao,
+         p.last_update, p.ativo, p.desativacao, p.perfil, g.uuid AS superusuario_por,
+         p.versao_hlc, p.origem_id, p.origem_seq
+       FROM profissional p LEFT JOIN profissional g ON g.id = p.superusuario_por
+       ORDER BY p.uuid`,
     ),
     pacientes: await database.getAllAsync(
       `SELECT uuid, nome, data_nascimento, escolaridade_anos, sexo, criacao, last_update, ativo,

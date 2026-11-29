@@ -21,7 +21,14 @@ import {
   RESULTADO,
   type TabletSincronizavel,
 } from '../test-support/sincronizacao';
-import { ANA, BRUNO, CPF_DA_ANA, CPF_DO_BRUNO, SENHA_DE_TESTE } from '../test-support/tablet';
+import {
+  ANA,
+  BRUNO,
+  CPF_DA_ANA,
+  CPF_DO_BRUNO,
+  hashDaSenhaDeTeste,
+  SENHA_DE_TESTE,
+} from '../test-support/tablet';
 
 // Um banco e uma chave de CPF por tablet. Só o arquivo e o Nearby ficam de fora.
 
@@ -1267,5 +1274,169 @@ describe('marcação do exame', () => {
       ]),
     );
     expect(await estado(tabletB)).toEqual(before);
+  });
+});
+
+// Superusuário (#49): replicado como qualquer cadastro (Ata 12), e os tablets terminam
+// com os mesmos superusuários.
+
+const DORA = {
+  name: 'Dora Ribeiro',
+  email: 'dora.ribeiro@unieuro.com.br',
+  crmNumber: '44444',
+  crmState: 'DF',
+};
+const CPF_DA_DORA = '15350946056';
+
+/** Conta do administrador inicial do tablet, como a #49 cria. Devolve o `id` local. */
+async function administrador(tablet: TabletSincronizavel, perfil = CARLA, cpf = CPF_DA_CARLA) {
+  const criado = await tablet.repository.insertSuperuser(
+    {
+      ...perfil,
+      cpf,
+      passwordHash: await hashDaSenhaDeTeste(),
+      createdAt: '2026-10-01T12:00:00.000Z',
+    },
+    null,
+  );
+  if (!criado) throw new Error('O tablet de teste já tinha superusuário.');
+  return (await tablet.repository.findByEmail(perfil.email))!.id;
+}
+
+type ProfissionalNoEstado = { email: string; perfil: string; superusuario_por: string | null };
+
+async function perfilDe(tablet: TabletSincronizavel, email: string) {
+  const row = (await professionals(tablet)).find(
+    (professional) => (professional as ProfissionalNoEstado).email === email,
+  ) as ProfissionalNoEstado & { uuid: string; senha_hash: string };
+  return row;
+}
+
+describe('superusuário', () => {
+  it('Cenário: superusuário replicado', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await administrador(tabletA);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    await atender(tabletA, ana, JOSE);
+
+    await enviarDireto(tabletA, tabletB);
+
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+    const carlaB = (await tabletB.repository.findByEmail(CARLA.email))!;
+    expect(carlaB).toMatchObject({ superuser: true, superuserGrantedBy: null });
+    // No outro tablet ele vê os exames de todos, e o tablet já não cria outro administrador.
+    await expect(tabletB.atendimentos.listAllAttendedPatients(carlaB.id)).resolves.toHaveLength(1);
+    await expect(tabletB.repository.hasSuperuser()).resolves.toBe(true);
+    await expect(
+      tabletB.repository.insertSuperuser(
+        { ...DORA, cpf: CPF_DA_DORA, passwordHash: 'hash', createdAt: '2026-10-02T12:00:00.000Z' },
+        null,
+      ),
+    ).resolves.toBe(false);
+  });
+
+  it('a promoção feita depois da troca chega ao outro tablet, com quem a concedeu', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const carla = await administrador(tabletA);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    await enviarDireto(tabletA, tabletB);
+
+    await tabletA.repository.promoteToSuperuser(ana, carla, '2026-11-20T10:05:00.000Z');
+    const result = await enviarDireto(tabletA, tabletB);
+
+    expect(result).toMatchObject({ ok: true, summary: { professionals: { updated: 1 } } });
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+    expect(await perfilDe(tabletB, ANA.email)).toMatchObject({
+      perfil: 'superusuario',
+      superusuario_por: (await perfilDe(tabletA, CARLA.email)).uuid,
+    });
+  });
+
+  it.each([
+    ['primeiro do tablet que promoveu', 'AB'],
+    ['primeiro do tablet que trocou a senha', 'BA'],
+  ])(
+    'a troca de senha feita no outro tablet não desfaz a promoção, mandando %s',
+    async (_caso, ordem) => {
+      const [tabletA, tabletB] = await tablets(2);
+      const carla = await administrador(tabletA);
+      const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+      await enviarDireto(tabletA, tabletB);
+
+      // No tablet A a Ana vira superusuária; no B, que ainda não sabe, ela troca a senha
+      // depois disso.
+      await tabletA.repository.promoteToSuperuser(ana, carla, '2026-11-20T10:05:00.000Z');
+      await alterar(
+        tabletB,
+        'profissional',
+        { senha_hash: 'hash-da-senha-nova', last_update: '2026-11-20T10:10:00.000Z' },
+        'email = ?',
+        [ANA.email],
+        Date.now() + 60_000,
+      );
+      const [primeiro, segundo] = ordem === 'AB' ? [tabletA, tabletB] : [tabletB, tabletA];
+      await enviarDireto(primeiro, segundo);
+      await enviarDireto(segundo, primeiro);
+
+      expect(await estado(tabletA)).toEqual(await estado(tabletB));
+      for (const tablet of [tabletA, tabletB]) {
+        expect(await perfilDe(tablet, ANA.email)).toMatchObject({
+          perfil: 'superusuario',
+          superusuario_por: (await perfilDe(tablet, CARLA.email)).uuid,
+          senha_hash: 'hash-da-senha-nova',
+        });
+      }
+    },
+  );
+
+  it('os administradores criados em cada tablet continuam superusuários nos dois', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await administrador(tabletA, CARLA, CPF_DA_CARLA);
+    await administrador(tabletB, DORA, CPF_DA_DORA);
+
+    await enviarDireto(tabletA, tabletB);
+    await enviarDireto(tabletB, tabletA);
+
+    expect(await estado(tabletA)).toEqual(await estado(tabletB));
+    for (const tablet of [tabletA, tabletB]) {
+      for (const email of [CARLA.email, DORA.email]) {
+        expect(await perfilDe(tablet, email)).toMatchObject({
+          perfil: 'superusuario',
+          superusuario_por: null,
+        });
+      }
+    }
+  });
+
+  it('o mesmo administrador criado nos dois tablets vira um cadastro só, superusuário', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    await administrador(tabletA);
+    await administrador(tabletB);
+
+    await enviarDireto(tabletA, tabletB);
+    await enviarDireto(tabletB, tabletA);
+
+    expect(await estado(tabletA)).toEqual(await estado(tabletB));
+    expect(await professionals(tabletA)).toEqual([
+      expect.objectContaining({ email: CARLA.email, perfil: 'superusuario' }),
+    ]);
+  });
+
+  it('quem concedeu o perfil é ligado mesmo chegando depois de quem o recebeu', async () => {
+    const [tabletA, tabletB] = await tablets(2);
+    const carla = await administrador(tabletA);
+    const ana = await cadastrar(tabletA, ANA, CPF_DA_ANA);
+    await tabletA.repository.promoteToSuperuser(ana, carla, '2026-11-20T10:05:00.000Z');
+    // A edição deixa a Carla depois da Ana no pacote.
+    await alterar(tabletA, 'profissional', { nome: 'Carla Dias Moura' }, 'email = ?', [
+      CARLA.email,
+    ]);
+
+    await enviarDireto(tabletA, tabletB);
+
+    expect(await estado(tabletB)).toEqual(await estado(tabletA));
+    expect((await perfilDe(tabletB, ANA.email)).superusuario_por).toBe(
+      (await perfilDe(tabletB, CARLA.email)).uuid,
+    );
   });
 });
