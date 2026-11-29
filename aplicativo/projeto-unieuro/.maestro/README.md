@@ -6,26 +6,21 @@ computador e controla o aparelho pelo cabo USB, por cima do APK instalado.
 > **Atenção: os testes apagam todos os dados do MED no aparelho.** Só rode em um
 > aparelho que tenha apenas dados de teste. Nunca em um com atendimento real.
 
-## 1. Situação em 28/11/2026
+## 1. Situação em 29/11/2026
 
-Aparelho usado: Motorola Moto X4 (celular), Android 9, APK `2.1.28`, sistema em
-português. **Nada foi testado em tablet nem em emulador ainda.**
+| Onde                                                   | Fluxo principal             | Desistência e retomada      |
+| ------------------------------------------------------ | --------------------------- | --------------------------- |
+| Emulador de tablet na esteira (Android 14, 1280 x 800) | Passou                      | Passou                      |
+| Celular Moto X4 (Android 9), em 28/11                  | Parou na confirmação do CPF | Parou na confirmação do CPF |
+| Tablet                                                 | A confirmar                 | A confirmar                 |
 
-| Parte                                 | Resultado   | Observação                                                        |
-| ------------------------------------- | ----------- | ----------------------------------------------------------------- |
-| Cadastro do profissional              | Passou      | Só no leiaute de celular. No tablet o formulário tem duas colunas |
-| Login                                 | Passou      | Cerca de 50 s no celular                                          |
-| Novo exame                            | Passou      |                                                                   |
-| Termo (autorizações e assinatura)     | Passou      |                                                                   |
-| Tarefas 1, 2 e 3                      | Passou      | Só com a tela em densidade de tablet (veja o problema B)          |
-| Desistência na tarefa 2 e retomada    | Passou      |                                                                   |
-| Tela final: agradecimento, sem escore | Passou      |                                                                   |
-| Tela final: confirmação do CPF        | **Falhou**  | Problema A. Repetiu duas vezes                                    |
-| Análise do modelo e resultado         | Não testado | Só abre depois da confirmação do CPF                              |
-| Situação "Concluído" no paciente      | Não testado | Depende da análise                                                |
+No emulador, os dois fluxos passaram inteiros, incluindo a análise do modelo, o
+resultado e a situação "Concluído"
+([execução](https://github.com/fga-eps-mds/2026.2-UNB-FCTE_UNIEURO_MED-APP/actions/runs/46303502363)).
 
-Os arquivos `fluxo-principal.yaml` e `desistencia-e-retomada.yaml` ainda não
-passaram do começo ao fim em uma execução única.
+No primeiro teste em tablet, o cadastro parava no campo "Confirmar senha", porque
+ele fica ao lado de "Senha" e o toque voltava ao primeiro campo. Foi corrigido em
+29/11 e passou no emulador; falta repetir no tablet (`git pull` antes).
 
 ## 2. O que instalar no computador
 
@@ -216,20 +211,31 @@ O terminal mostra o passo que falhou. A captura de tela e os registros ficam em
 `~/.maestro/tests/<data_hora>/`. Antes de mexer no teste, olhe a captura: parte das
 falhas no celular era do próprio app.
 
-## 8. Problemas encontrados no app
+## 8. Esteira no GitHub Actions
 
-### A. A confirmação do CPF falha na tela final (bloqueia o fluxo)
+O workflow [`e2e.yml`](../../../.github/workflows/e2e.yml) compila um APK de teste e
+roda os dois fluxos em um emulador de tablet. Leva cerca de 26 minutos.
+
+- Roda no PR para a `main` e à mão, em _Actions → Testes de ponta a ponta → Run
+  workflow_ (o disparo manual aparece depois que o arquivo chegar à `develop`).
+- Enquanto a branch `test/145-e2e-maestro` estiver em validação, roda também a cada
+  push nela. Esse disparo sai antes do PR.
+- As partes aprovadas e a falha aparecem como anotações na página da execução. As
+  capturas ficam no artefato `maestro-resultados`.
+- O APK da esteira é x86_64 e assinado com a chave de debug: **não é o APK de
+  entrega** e não substitui o teste no tablet.
+
+## 9. Problemas encontrados no app
+
+### A. A confirmação do CPF falha na tela final em Android antigo
 
 Depois dos 4 dígitos corretos, aparece "Não foi possível conferir os dígitos agora.
 Tente novamente." e não há como sair da tela. Para sair, é preciso fechar o app. O
 exame fica em "Processando" e a análise do modelo não roda.
 
-- Visto no Moto X4 com Android 9, duas vezes, a segunda com o app recém-aberto.
-- **Causa provável, não confirmada:** o app lê o CPF do profissional, decifra e
-  exige 11 dígitos. No `expo-crypto` 57.0.3, a decifragem no Android reserva o
-  espaço com `getOutputSize` e devolve o buffer inteiro. Se o Android 9 estimar para
-  mais, o CPF volta com zeros sobrando e é recusado.
-- **No tablet:** é o primeiro ponto a observar. Anote a versão do Android.
+- Visto no Moto X4 com Android 9. A equipe constatou que depende da versão do
+  Android; no emulador com Android 14 a confirmação funciona.
+- A correção está com o Henrique, na branch da sincronização.
 
 ### B. A tela de desenho não cabe em celular
 
@@ -248,7 +254,7 @@ Causa provável, não isolada: PBKDF2 com 100 mil iterações em JavaScript
 A janela "Salvar senha em Google?" aparece depois do cadastro. Em um tablet com
 conta Google, tocar em "Salvar" tira a credencial do aparelho.
 
-## 9. O que anotar e devolver
+## 10. O que anotar e devolver
 
 ```bash
 adb shell getprop ro.product.model
