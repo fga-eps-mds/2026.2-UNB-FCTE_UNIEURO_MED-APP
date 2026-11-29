@@ -99,6 +99,17 @@ describe('Cenário: redefinir a senha de um médico', () => {
     expect(onRedefinida).not.toHaveBeenCalled();
   });
 
+  it('o erro do campo some quando a pessoa volta a digitar nele', async () => {
+    abrir(ana);
+    await preencher('curta', 'outra');
+    await screen.findByText('A nova senha precisa ter pelo menos 8 caracteres.');
+
+    await userEvent.setup().type(screen.getByLabelText('NOVA SENHA'), 'x');
+
+    expect(screen.queryByText('A nova senha precisa ter pelo menos 8 caracteres.')).toBeNull();
+    expect(screen.getByText('Confira a nova senha e a confirmação.')).toBeOnTheScreen();
+  });
+
   it('avisa quando o banco recusa a troca', async () => {
     await tablet.repository.deactivate(tablet.anaId, '2026-11-26T12:00:00.000Z');
     abrir(ana);

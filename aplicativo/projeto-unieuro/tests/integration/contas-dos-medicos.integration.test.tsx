@@ -1,6 +1,7 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 
+import NovoSuperusuarioRoute from '@/app/novo-superusuario';
 import SuperusuarioRoute from '@/app/superusuario';
 import { createAttendanceRepository } from '@/db/attendance-repository';
 import { verifyPassword } from '@/features/auth/password';
@@ -11,6 +12,7 @@ import {
   senhaRedefinida,
   type ContasDosMedicosRepository,
 } from '@/features/superusuario/contas-dos-medicos';
+import { SUPERUSUARIO_CRIADO } from '@/features/superusuario/novo-superusuario-screen';
 import { CARREGANDO_CONTAS } from '@/features/superusuario/tabela-contas';
 
 import {
@@ -176,6 +178,20 @@ describe('Cenário: redefinir a senha de um médico', () => {
     await expect(senhaDoBrunoE(SENHA_DE_TESTE)).resolves.toBe(false);
   });
 
+  it('cancelar fecha o diálogo e a senha continua a mesma', async () => {
+    const user = userEvent.setup();
+    abrirArea(await sessao(TAUIL.email));
+
+    await user.press(
+      await screen.findByRole('button', { name: 'Redefinir a senha de Bruno Lima' }),
+    );
+    await user.type(screen.getByLabelText('NOVA SENHA'), NOVA_SENHA);
+    await user.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('header', { name: /^Redefinir a senha de/ })).toBeNull();
+    await expect(senhaDoBrunoE(SENHA_DE_TESTE)).resolves.toBe(true);
+  });
+
   it('o superusuário não tem como trocar por aqui a própria senha', async () => {
     abrirArea(await sessao(TAUIL.email));
 
@@ -193,6 +209,34 @@ describe('Cenário: criar outro superusuário', () => {
       .press(await screen.findByRole('button', { name: BOTAO_NOVO_SUPERUSUARIO }));
 
     expect(useRouter().push).toHaveBeenCalledWith('/novo-superusuario');
+  });
+
+  it('o superusuário cria outro pela tela "Novo superusuário", e o banco grava o perfil e quem o concedeu', async () => {
+    const tauil = await sessao(TAUIL.email);
+    render(
+      <SessionProvider initialProfessional={tauil}>
+        <NovoSuperusuarioRoute />
+      </SessionProvider>,
+    );
+
+    const campos = {
+      'NOME COMPLETO': 'Juliana Mendes Costa',
+      'E-MAIL': 'juliana.costa@unieuro.com.br',
+      CRM: '34567/GO',
+      CPF: '15350946056',
+      SENHA: 'senha-da-juliana',
+      'CONFIRMAR SENHA': 'senha-da-juliana',
+    };
+    for (const [rotulo, valor] of Object.entries(campos)) {
+      fireEvent.changeText(screen.getByLabelText(rotulo), valor);
+    }
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Criar superusuário' }));
+
+    expect(await screen.findByText(SUPERUSUARIO_CRIADO)).toBeOnTheScreen();
+    expect(await tablet.repository.findByEmail(campos['E-MAIL'])).toMatchObject({
+      superuser: true,
+      superuserGrantedBy: tauil.id,
+    });
   });
 });
 

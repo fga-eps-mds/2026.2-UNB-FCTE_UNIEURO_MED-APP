@@ -25,7 +25,7 @@ export const SUPERUSUARIO_NAO_CRIADO =
   'Não foi possível criar o superusuário. Volte ao início e abra a área de novo.';
 
 /**
- * "só um superusuário cadastra outro
+ * "só um superusuário cadastra outro"
  * Os dados e as regras são os do cadastro comum. Os médicos continuam se cadastrando
  * sozinhos, pela tela de cadastro.
  */

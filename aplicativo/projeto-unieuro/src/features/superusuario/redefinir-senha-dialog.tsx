@@ -23,7 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 export const FALHA_AO_REDEFINIR = 'Não foi possível redefinir a senha. Tente de novo.';
 
-// Com o teclado aberto, os campos podem não caber na tela: o conteúdo rola.
+// O conteúdo rola.
 const local = StyleSheet.create({
   dialogo: { maxHeight: '90%', padding: 0 },
   conteudo: { gap: 16, padding: 32 },
@@ -41,8 +41,8 @@ type RedefinirSenhaDialogProps = {
 };
 
 /**
- * Redefinição da senha de um médico pelo superusuário (#119), para quando o médico a
- * esquece (cliente, 16/11). O superusuário não vê a senha antiga, só grava uma nova.
+ * Redefinição da senha de um médico pelo superusuário, para quando o médico a
+ * esquece. O superusuário não vê a senha antiga, só grava uma nova.
  * Os campos e as regras são os do "Trocar a senha" das configurações.
  */
 export function RedefinirSenhaDialog({
@@ -61,8 +61,11 @@ export function RedefinirSenhaDialog({
   const [nome, setNome] = useState(conta?.nome);
   if (conta && conta.nome !== nome) setNome(conta.nome);
 
-  const editar = (campo: keyof RedefinicaoInput) => (texto: string) =>
+  // O erro do campo some assim que a pessoa volta a digitar nele.
+  const editar = (campo: keyof RedefinicaoInput) => (texto: string) => {
     setValores((atual) => ({ ...atual, [campo]: texto }));
+    setErros((atual) => ({ ...atual, [campo]: undefined }));
+  };
 
   // Ao fechar, a senha digitada não fica guardada para a próxima conta aberta.
   function limpar() {
