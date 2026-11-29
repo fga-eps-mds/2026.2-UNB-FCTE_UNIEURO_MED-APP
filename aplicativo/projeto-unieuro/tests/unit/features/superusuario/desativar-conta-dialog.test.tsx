@@ -1,4 +1,5 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { Modal } from 'react-native';
 
 import type { LinhaConta } from '@/features/superusuario/contas';
 import {
@@ -99,6 +100,24 @@ describe('Cenário: desativar a conta de um médico', () => {
 
     expect(onCancel).toHaveBeenCalled();
     await expect(contaDaAnaAtiva()).resolves.toBe(true);
+  });
+
+  it('enquanto a desativação salva, não dá para cancelar', async () => {
+    let responder!: (desativada: boolean) => void;
+    const lento: DesativacaoRepository = {
+      deactivateDoctor: jest.fn(() => new Promise<boolean>((resolve) => (responder = resolve))),
+    };
+    const { onCancel, onDesativada } = abrir(ana, lento);
+
+    await desativar();
+    await waitFor(() => expect(lento.deactivateDoctor).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    // Nem o voltar do Android fecha o diálogo nesse momento.
+    fireEvent(screen.UNSAFE_getByType(Modal), 'requestClose');
+    expect(onCancel).not.toHaveBeenCalled();
+
+    await act(async () => responder(true));
+    await waitFor(() => expect(onDesativada).toHaveBeenCalledWith(ana));
   });
 
   it('avisa quando o banco falha', async () => {

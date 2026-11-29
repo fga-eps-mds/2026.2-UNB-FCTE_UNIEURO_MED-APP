@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
+import { BackHandler } from 'react-native';
 
 import { verifyPassword } from '@/features/auth/password';
 import { SessionProvider, type SessionProfessional } from '@/features/auth/session';
@@ -149,6 +150,37 @@ describe('Cenário: criar outro superusuário', () => {
     await user.press(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(useRouter().back).toHaveBeenCalledTimes(2);
+  });
+
+  it('enquanto a conta é criada, não dá para sair da tela', async () => {
+    const remover = jest.fn();
+    const inscrever = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation(() => ({ remove: remover }));
+    let responder!: (criado: boolean) => void;
+    const lento: CriacaoRepository = {
+      ...tablet.repository,
+      insertSuperuser: jest.fn(() => new Promise<boolean>((resolve) => (responder = resolve))),
+    };
+    abrir(undefined, lento);
+    preencher();
+
+    await criar();
+    await waitFor(() => expect(lento.insertSuperuser).toHaveBeenCalled());
+
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Voltar para a área do superusuário' }),
+    ).toBeDisabled();
+    // O voltar do Android é consumido e não faz nada.
+    const [, aoVoltar] = inscrever.mock.calls[0];
+    expect(aoVoltar({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
+
+    await act(async () => responder(true));
+    expect(await screen.findByText(SUPERUSUARIO_CRIADO)).toBeOnTheScreen();
+    // Depois de criada, o voltar volta a funcionar.
+    expect(remover).toHaveBeenCalled();
+    inscrever.mockRestore();
   });
 });
 

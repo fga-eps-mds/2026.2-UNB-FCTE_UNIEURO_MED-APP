@@ -1,4 +1,5 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { Modal } from 'react-native';
 
 import { verifyPassword } from '@/features/auth/password';
 import type { LinhaConta } from '@/features/superusuario/contas';
@@ -117,6 +118,24 @@ describe('Cenário: redefinir a senha de um médico', () => {
     await preencher(NOVA_SENHA, NOVA_SENHA);
 
     expect(await screen.findByText(/não pode ser redefinida/)).toBeOnTheScreen();
+  });
+
+  it('enquanto a nova senha salva, não dá para cancelar', async () => {
+    let responder!: (trocada: boolean) => void;
+    const lento: RedefinicaoRepository = {
+      resetDoctorPassword: jest.fn(() => new Promise<boolean>((resolve) => (responder = resolve))),
+    };
+    const { onCancel, onRedefinida } = abrir(ana, lento);
+
+    await preencher(NOVA_SENHA, NOVA_SENHA);
+    await waitFor(() => expect(lento.resetDoctorPassword).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    // Nem o voltar do Android fecha o diálogo nesse momento.
+    fireEvent(screen.UNSAFE_getByType(Modal), 'requestClose');
+    expect(onCancel).not.toHaveBeenCalled();
+
+    await act(async () => responder(true));
+    await waitFor(() => expect(onRedefinida).toHaveBeenCalledWith(ana));
   });
 
   it('cancelar fecha e limpa o que foi digitado', async () => {

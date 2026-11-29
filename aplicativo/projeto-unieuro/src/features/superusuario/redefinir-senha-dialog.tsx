@@ -74,6 +74,8 @@ export function RedefinirSenhaDialog({
   }
 
   function cancelar() {
+    // Depois de confirmar, não dá mais para cancelar.
+    if (enviando) return;
     limpar();
     onCancel();
   }
@@ -131,8 +133,13 @@ export function RedefinirSenhaDialog({
             <View style={form.actions}>
               <Pressable
                 accessibilityRole="button"
+                accessibilityState={{ disabled: enviando }}
+                disabled={enviando}
                 onPress={cancelar}
-                style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
+                style={({ pressed }) => [
+                  form.secondaryButton,
+                  (pressed || enviando) && form.disabled,
+                ]}>
                 <Text style={form.secondaryButtonText}>Cancelar</Text>
               </Pressable>
               <Pressable

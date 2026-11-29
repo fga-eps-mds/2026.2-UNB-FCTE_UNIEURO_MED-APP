@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 
+import { BrandPalette } from '@/constants/theme';
 import { FeedbackMessage } from '@/features/auth/feedback-message';
 import { createAccountFormStyles } from '@/features/settings/account-form.styles';
 import type { LinhaConta } from '@/features/superusuario/contas';
@@ -42,6 +43,8 @@ export function DesativarContaDialog({
   if (conta && conta.nome !== nome) setNome(conta.nome);
 
   function cancelar() {
+    // Depois de confirmar, não dá mais para cancelar.
+    if (enviando) return;
     setErro(undefined);
     onCancel();
   }
@@ -81,8 +84,13 @@ export function DesativarContaDialog({
           <View style={form.actions}>
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: enviando }}
+              disabled={enviando}
               onPress={cancelar}
-              style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
+              style={({ pressed }) => [
+                form.secondaryButton,
+                (pressed || enviando) && form.disabled,
+              ]}>
               <Text style={form.secondaryButtonText}>Cancelar</Text>
             </Pressable>
             <Pressable
@@ -93,7 +101,7 @@ export function DesativarContaDialog({
               onPress={confirmar}
               style={({ pressed }) => [form.dangerButton, (pressed || enviando) && form.disabled]}>
               {enviando ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={BrandPalette.white} />
               ) : (
                 <Text style={form.dangerButtonText}>Desativar conta</Text>
               )}

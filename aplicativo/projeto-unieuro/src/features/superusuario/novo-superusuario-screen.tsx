@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Pressable,
   ScrollView,
   Text,
@@ -60,6 +61,13 @@ export default function NovoSuperusuarioScreen({ repository }: NovoSuperusuarioS
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
 
+  // Enquanto a conta é criada, o voltar do Android não tira a pessoa da tela
+  useEffect(() => {
+    if (!enviando) return;
+    const inscricao = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => inscricao.remove();
+  }, [enviando]);
+
   if (!profissional) return null;
 
   const editar =
@@ -97,8 +105,10 @@ export default function NovoSuperusuarioScreen({ repository }: NovoSuperusuarioS
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Voltar para a área do superusuário"
+          accessibilityState={{ disabled: enviando }}
+          disabled={enviando}
           onPress={() => router.back()}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.back, (pressed || enviando) && styles.pressed]}>
           <Text style={styles.backText}>‹ Área do superusuário</Text>
         </Pressable>
         <View style={styles.accountText}>
@@ -192,8 +202,13 @@ export default function NovoSuperusuarioScreen({ repository }: NovoSuperusuarioS
           <View style={form.actions}>
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: enviando }}
+              disabled={enviando}
               onPress={() => router.back()}
-              style={({ pressed }) => [form.secondaryButton, pressed && styles.pressed]}>
+              style={({ pressed }) => [
+                form.secondaryButton,
+                (pressed || enviando) && styles.pressed,
+              ]}>
               <Text style={form.secondaryButtonText}>Cancelar</Text>
             </Pressable>
             <Pressable
