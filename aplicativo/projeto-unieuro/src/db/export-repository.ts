@@ -6,6 +6,7 @@ import type {
   EventoExportado,
   ExameExportado,
   PacienteExportado,
+  ResultadoExportado,
   TarefaExportada,
 } from '@/features/exportacao/xml-exportacao';
 
@@ -30,6 +31,12 @@ type ExameRow = {
   marcado_em: string | null;
   marcado_crm: string | null;
   marcado_uf: string | null;
+  // Resultado do modelo (#12): tudo nulo se o exame ainda não foi pontuado.
+  probabilidade: number | null;
+  contribuicao_relogio: number | null;
+  contribuicao_cubo: number | null;
+  contribuicao_trilhas: number | null;
+  versao_modelo: string | null;
 };
 
 type TarefaRow = {
@@ -93,12 +100,15 @@ const SELECT_EXAMES = `SELECT a.id, a.data_hora_inicio, a.estado,
     c.autoriza_imagens_pesquisa, c.autoriza_dados_pesquisa_futura,
     ap.nome AS aplicado_por_nome, ap.crm_numero AS aplicado_por_crm,
     ap.uf_crm AS aplicado_por_uf,
-    a.marcacao, a.marcado_em, mp.crm_numero AS marcado_crm, mp.uf_crm AS marcado_uf
+    a.marcacao, a.marcado_em, mp.crm_numero AS marcado_crm, mp.uf_crm AS marcado_uf,
+    r.probabilidade, r.contribuicao_relogio, r.contribuicao_cubo, r.contribuicao_trilhas,
+    r.versao_modelo
   FROM avaliacao a
   JOIN paciente p ON p.id = a.id_paciente
   JOIN profissional ap ON ap.id = a.id_profissional
   LEFT JOIN consentimento c ON c.id_avaliacao = a.id
-  LEFT JOIN profissional mp ON mp.id = a.marcado_por`;
+  LEFT JOIN profissional mp ON mp.id = a.marcado_por
+  LEFT JOIN resultado_modelo r ON r.id_avaliacao = a.id`;
 
 const SELECT_TAREFAS = `SELECT t.id, t.id_avaliacao, t.tipo, t.ordem, t.largura, t.altura,
     t.data_hora_inicio, t.data_hora_termino, d.imagem_final, d.data_hora_confirmacao
@@ -169,6 +179,22 @@ function paraExame(
             crmUf: row.marcado_uf!,
           },
     tarefas,
+    resultado: paraResultado(row),
+  };
+}
+
+// Só as colunas que o XML leva: os mapas de 8 × 8 não saem do tablet. Como o banco não deixa
+// gravar um resultado pela metade, a probabilidade nula já diz que o exame não foi pontuado.
+function paraResultado(row: ExameRow): ResultadoExportado | null {
+  if (row.probabilidade === null) return null;
+  return {
+    probabilidade: row.probabilidade,
+    contribuicoes: {
+      relogio: row.contribuicao_relogio!,
+      cubo: row.contribuicao_cubo!,
+      trilhas: row.contribuicao_trilhas!,
+    },
+    versaoModelo: row.versao_modelo!,
   };
 }
 

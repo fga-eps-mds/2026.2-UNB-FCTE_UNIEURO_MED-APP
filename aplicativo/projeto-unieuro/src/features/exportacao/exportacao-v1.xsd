@@ -7,8 +7,9 @@
   O atributo `escopo` diz o que o arquivo reúne: todos os exames do profissional, os de
   um paciente, um único exame ou a coleta inteira do tablet. Na coleta inteira (escopo
   "coleta", #138), feita pelo responsável pela pesquisa, cada exame traz quem o aplicou
-  (aplicadoPor). O valor "coleta" e o elemento aplicadoPor são acréscimos que não mudam
-  o significado dos campos que já existiam. Mudança de campo obrigatório ou de
+  (aplicadoPor). O valor "coleta", o elemento aplicadoPor e, em resultado, os atributos
+  probabilidade e versaoModelo com os elementos contribuicao (#12) são acréscimos que não
+  mudam o significado dos campos que já existiam. Mudança de campo obrigatório ou de
   significado gera a versão 2, com outro namespace.
 -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
@@ -219,8 +220,44 @@
   </xs:complexType>
 
   <xs:complexType name="Resultado">
-    <!-- O modelo de IA ainda não roda no aplicativo: por enquanto, sempre "nao". -->
+    <!--
+      Resultado do modelo de IA embarcado (#12, #22). Com disponivel="nao" (exame ainda sem
+      pontuação), o elemento vai vazio. Com disponivel="sim", vão a probabilidade de
+      comprometimento cognitivo leve (CCL) do exame, a versão do modelo e a contribuição
+      de cada um dos três desenhos. É apoio à decisão e não é diagnóstico.
+
+      Quem garante essa regra é o gerador do arquivo (xml-exportacao.ts), com teste. O
+      XSD 1.0 não consegue impor atributo que depende do valor de outro, então
+      probabilidade, versaoModelo e contribuicao ficam opcionais no esquema, e um arquivo
+      com disponivel="nao" e probabilidade, ou com disponivel="sim" sem ela, também valida.
+    -->
+    <xs:sequence>
+      <!-- Na escala do logit: positiva puxa o escore para CCL, negativa para o normal. -->
+      <xs:element name="contribuicao" type="Contribuicao" minOccurs="0" maxOccurs="3"/>
+    </xs:sequence>
     <xs:attribute name="disponivel" type="SimNao" use="required"/>
+    <!-- De 0 a 1. O gerador só a escreve com disponivel="sim"; o esquema não impõe isso. -->
+    <xs:attribute name="probabilidade">
+      <xs:simpleType>
+        <xs:restriction base="xs:double">
+          <xs:minInclusive value="0"/>
+          <xs:maxInclusive value="1"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
     <xs:attribute name="versaoModelo" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Contribuicao">
+    <xs:attribute name="tarefa" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="relogio"/>
+          <xs:enumeration value="cubo"/>
+          <xs:enumeration value="trilhas"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="valor" type="xs:double" use="required"/>
   </xs:complexType>
 </xs:schema>
