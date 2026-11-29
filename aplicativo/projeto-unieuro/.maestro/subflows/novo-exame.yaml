@@ -1,0 +1,29 @@
+# Da tela inicial até o termo de consentimento.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- tapOn: 'Novo exame'
+- tapOn: 'Nome do paciente'
+- inputText: ${output.paciente.nome}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "000\\.000\\.000-00"
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.paciente.cpf}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'DD/MM/AAAA'
+- tapOn: 'DD/MM/AAAA'
+- inputText: ${output.paciente.nascimento}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Ex\\.: 5"
+- tapOn: "Ex\\.: 5"
+- inputText: ${output.paciente.escolaridade}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Ir para o termo de consentimento'
+- tapOn: 'Ir para o termo de consentimento'
+- extendedWaitUntil:
+    visible: 'Etapa 2 de 5.*'
+    timeout: 15000

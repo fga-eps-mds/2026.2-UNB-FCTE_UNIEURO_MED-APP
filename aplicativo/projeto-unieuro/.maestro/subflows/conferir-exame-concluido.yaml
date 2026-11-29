@@ -1,0 +1,13 @@
+# Do resultado, volta ao início e confere a situação do exame no paciente.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- tapOn: '.*Voltar'
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 15000
+- scrollUntilVisible:
+    element: '.*${output.paciente.nome}.*Concluído.*'
+- tapOn: '.*${output.paciente.nome}.*Concluído.*'
+- scrollUntilVisible:
+    element: '.*aplicado por.*Concluído.*'

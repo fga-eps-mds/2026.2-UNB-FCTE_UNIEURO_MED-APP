@@ -1,0 +1,38 @@
+# Autoriza os dois usos de dados, assina e inicia o exame.
+# As rolagens saem de 75% da largura para cair no painel da decisão tanto no
+# celular em pé (painel embaixo) quanto no tablet deitado (painel à direita).
+appId: com.hgaldino05.projetounieuro
+---
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Uso das imagens: Sim'
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: 'Uso das imagens: Sim'
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Uso futuro: Sim'
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: 'Uso futuro: Sim'
+# A assinatura é o fim do painel: rola até o fim para ela aparecer inteira.
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 45%
+          duration: 800
+# Traço horizontal: o vertical poderia rolar o painel em vez de assinar.
+- swipe:
+    from: 'Área de assinatura'
+    direction: RIGHT
+- tapOn: 'Assinar e iniciar'
