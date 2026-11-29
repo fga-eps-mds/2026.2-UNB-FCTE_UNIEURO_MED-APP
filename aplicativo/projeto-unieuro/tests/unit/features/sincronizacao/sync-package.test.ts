@@ -47,6 +47,8 @@ function professional(overrides: Partial<SyncProfessional> = {}): SyncProfession
     last_update: '2026-10-05T12:00:00.000Z',
     ativo: 1,
     desativacao: null,
+    perfil: 'medico',
+    superusuario_por: null,
     ...stamp(1),
     ...overrides,
   };
@@ -386,6 +388,37 @@ describe('validateProfessional', () => {
     const desativada = professional({ ativo: 0, desativacao: '2026-11-10T15:00:00.000Z' });
 
     expect(validateProfessional(desativada)).toEqual(desativada);
+  });
+
+  it('aceita o superusuário, com quem concedeu o perfil ou sem, como o administrador (#49)', () => {
+    const concedido = professional({
+      perfil: 'superusuario',
+      superusuario_por: '99999999-9999-4999-8999-999999999999',
+    });
+    const administrador = professional({ perfil: 'superusuario', superusuario_por: null });
+
+    expect(validateProfessional(concedido)).toEqual(concedido);
+    expect(validateProfessional(administrador)).toEqual(administrador);
+  });
+
+  it.each([
+    ['com um perfil que não existe', { perfil: 'admin' }],
+    ['sem o perfil, como numa versão antiga', { perfil: undefined }],
+    ['médico com quem concedeu o perfil', { superusuario_por: PATIENT_UUID }],
+    [
+      'superusuário sem o campo de quem concedeu',
+      { perfil: 'superusuario', superusuario_por: undefined },
+    ],
+    [
+      'superusuário concedido por um uuid inválido',
+      { perfil: 'superusuario', superusuario_por: 'x' },
+    ],
+    [
+      'superusuário concedido por si mesmo',
+      { perfil: 'superusuario', superusuario_por: PROFESSIONAL_UUID },
+    ],
+  ])('recusa o perfil %s', (_caso, campos) => {
+    expect(validateProfessional({ ...professional(), ...campos })).toBeNull();
   });
 
   it.each([

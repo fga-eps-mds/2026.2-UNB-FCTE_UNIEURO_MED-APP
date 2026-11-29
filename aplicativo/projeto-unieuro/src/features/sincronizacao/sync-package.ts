@@ -327,6 +327,19 @@ function hasStamp(value: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * Mesmas regras dos CHECK da versão 9 (#49): médico ou superusuário, e só o superusuário
+ * guarda quem concedeu o perfil, pelo `uuid`. Ninguém concede o perfil a si mesmo.
+ */
+function isValidProfile(value: Record<string, unknown>): boolean {
+  const grantedBy = value.superusuario_por;
+  if (value.perfil === 'medico') return grantedBy === null;
+  return (
+    value.perfil === 'superusuario' &&
+    (grantedBy === null || (isUuid(grantedBy) && grantedBy !== value.uuid))
+  );
+}
+
 /** Mesmas regras dos CHECK da tabela. `null` se for inválido. */
 export function validateProfessional(value: unknown): SyncProfessional | null {
   if (!isObject(value)) return null;
@@ -342,6 +355,7 @@ export function validateProfessional(value: unknown): SyncProfessional | null {
     isText(value.last_update) &&
     (value.ativo === 0 || value.ativo === 1) &&
     (value.desativacao === null || isFilled(value.desativacao)) &&
+    isValidProfile(value) &&
     hasStamp(value);
   if (!valid) return null;
 
@@ -357,6 +371,8 @@ export function validateProfessional(value: unknown): SyncProfessional | null {
     last_update: value.last_update as string,
     ativo: value.ativo as number,
     desativacao: value.desativacao as string | null,
+    perfil: value.perfil as SyncProfessional['perfil'],
+    superusuario_por: value.superusuario_por as string | null,
     versao_hlc: value.versao_hlc as string,
     origem_id: value.origem_id as string,
     origem_seq: value.origem_seq as number,

@@ -31,6 +31,13 @@ export type SyncProfessional = ChangeStamp & {
   ativo: number;
   /** Data e hora da desativação da conta (#5). Nula enquanto a conta está ativa. */
   desativacao: string | null;
+  /** Perfil (#49). O superusuário é replicado como qualquer cadastro (Ata 12). */
+  perfil: 'medico' | 'superusuario';
+  /**
+   * `uuid` de quem concedeu o perfil, porque o `id` só vale neste tablet. Nulo no médico
+   * e no administrador inicial do tablet.
+   */
+  superusuario_por: string | null;
 };
 
 export type SyncPatient = ChangeStamp & {
@@ -195,8 +202,16 @@ export type SyncLogEntry = {
 
 const STAMP_COLUMNS = 'versao_hlc, origem_id, origem_seq';
 
+// Quem concedeu o perfil sai pelo `uuid`. A subconsulta, em vez de um JOIN, deixa as colunas
+// sem prefixo para os filtros de `findProfessional`.
 const SELECT_PROFESSIONAL = `SELECT id, uuid, nome, email, crm_numero, uf_crm, cpf_cifrado, senha_hash,
-  criacao, last_update, ativo, desativacao, ${STAMP_COLUMNS} FROM profissional`;
+  criacao, last_update, ativo, desativacao, perfil,
+  (SELECT g.uuid FROM profissional g WHERE g.id = profissional.superusuario_por) AS superusuario_por,
+  ${STAMP_COLUMNS} FROM profissional`;
+
+/** `id` daqui de quem concedeu o perfil, pelo `uuid` e seguindo o alias. Nulo se não estiver aqui. */
+const GRANTOR_ID = `(SELECT g.id FROM profissional g WHERE g.uuid =
+  coalesce((SELECT uuid_principal FROM profissional_alias WHERE uuid_alias = ?), ?))`;
 
 const SELECT_PATIENT = `SELECT id, uuid, nome, cpf_cifrado, numero_ficha, data_nascimento,
   escolaridade_anos, sexo, criacao, last_update, ativo, exclusao, ${STAMP_COLUMNS} FROM paciente`;
@@ -536,8 +551,9 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
     async insertProfessional(record: SyncProfessional): Promise<void> {
       await database.runAsync(
         `INSERT INTO profissional (uuid, nome, email, crm_numero, uf_crm, cpf_cifrado, cpf_indice,
-           senha_hash, criacao, last_update, ativo, desativacao, ${STAMP_COLUMNS})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           senha_hash, criacao, last_update, ativo, desativacao, perfil, superusuario_por,
+           ${STAMP_COLUMNS})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${GRANTOR_ID}, ?, ?, ?)`,
         [
           record.uuid,
           record.nome,
@@ -551,6 +567,9 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
           record.last_update,
           record.ativo,
           record.desativacao,
+          record.perfil,
+          record.superusuario_por,
+          record.superusuario_por,
           record.versao_hlc,
           record.origem_id,
           record.origem_seq,
@@ -562,8 +581,8 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
     async updateProfessional(localId: number, record: SyncProfessional): Promise<void> {
       await database.runAsync(
         `UPDATE profissional SET nome = ?, email = ?, crm_numero = ?, uf_crm = ?, senha_hash = ?,
-           ativo = ?, desativacao = ?, last_update = ?, criacao = min(criacao, ?), versao_hlc = ?,
-           origem_id = ?, origem_seq = ?
+           ativo = ?, desativacao = ?, perfil = ?, superusuario_por = ${GRANTOR_ID},
+           last_update = ?, criacao = min(criacao, ?), versao_hlc = ?, origem_id = ?, origem_seq = ?
          WHERE id = ?`,
         [
           record.nome,
@@ -573,6 +592,9 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
           record.senha_hash,
           record.ativo,
           record.desativacao,
+          record.perfil,
+          record.superusuario_por,
+          record.superusuario_por,
           record.last_update,
           record.criacao,
           record.versao_hlc,
@@ -595,6 +617,36 @@ function syncOperations(database: SQLiteDatabase, protector: CpfProtector) {
       await database.runAsync(
         'UPDATE profissional SET ativo = 0, desativacao = ?, last_update = ? WHERE id = ?',
         [deactivatedAt, now, localId],
+      );
+    },
+
+    /**
+     * Gravação local, como `deactivateProfessional`: o gatilho dá a marca nova, para o
+     * perfil chegar aos outros tablets. `grantedBy` é o `uuid` de quem concedeu.
+     */
+    async promoteProfessional(
+      localId: number,
+      grantedBy: string | null,
+      now: string,
+    ): Promise<void> {
+      await database.runAsync(
+        `UPDATE profissional SET perfil = 'superusuario', superusuario_por = ${GRANTOR_ID},
+           last_update = ?
+         WHERE id = ?`,
+        [grantedBy, grantedBy, now, localId],
+      );
+    },
+
+    /**
+     * Quem concedeu o perfil pode chegar depois de quem o recebeu, no mesmo lote. Sem
+     * marca nova: o registro fica como a versão que já chegou. Só preenche o que está vazio.
+     */
+    async fillGrantor(uuid: string, grantedBy: string): Promise<void> {
+      await database.runAsync(
+        `UPDATE profissional SET superusuario_por = ${GRANTOR_ID}
+         WHERE ${byUuid('profissional')} AND perfil = 'superusuario'
+           AND superusuario_por IS NULL AND ${GRANTOR_ID} IS NOT NULL`,
+        [grantedBy, grantedBy, uuid, uuid, grantedBy, grantedBy],
       );
     },
 
