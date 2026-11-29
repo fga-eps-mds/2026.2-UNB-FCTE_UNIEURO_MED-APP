@@ -30,18 +30,21 @@ appId: com.hgaldino05.projetounieuro
 - tapOn: "000\\.000\\.000-00"
 - inputText: ${output.medico.cpf}
 - hideKeyboard
+# No tablet, "Senha" e "Confirmar senha" ficam lado a lado; no celular, uma embaixo da
+# outra. Com os dois vazios, o Maestro os numera de cima para baixo e da esquerda para a
+# direita. Por isso a confirmação (índice 1) é preenchida primeiro, e vale nos dois.
 - scrollUntilVisible:
-    element: 'CONFIRMAR SENHA'
+    element: "J. tenho conta\\? ENTRAR"
 - tapOn:
     text: "\\*{6}"
-    below: 'SENHA'
+    index: 1
 - inputText: ${output.medico.senha}
 - hideKeyboard
 - scrollUntilVisible:
     element: "J. tenho conta\\? ENTRAR"
 - tapOn:
     text: "\\*{6}"
-    below: 'CONFIRMAR SENHA'
+    index: 0
 - inputText: ${output.medico.senha}
 - hideKeyboard
 - scrollUntilVisible:
