@@ -53,6 +53,7 @@ type Context = {
   senderVector: VersionVector;
   now: Date;
   summary: ImportSummary;
+  grantors: Map<string, string>;
 };
 
 type Versioned = { uuid: string; versao_hlc: string; origem_id: string; origem_seq: number };
@@ -279,9 +280,31 @@ async function applyProfessionalVersion(
   }
 
   const winner = await newestVersion(context, PROFESSIONAL, local, incoming);
+  const winnerRecord = winner === 'incoming' ? incoming : local;
+  const otherRecord = winner === 'incoming' ? local : incoming;
   if (winner === 'incoming') {
-    await operations.updateProfessional(local.id, incoming);
-    summary.professionals.updated += 1;
+    await operations.updateProfessional(local.id, {
+      ...incoming,
+      superusuario_por:
+        incoming.perfil === 'superusuario'
+          ? (incoming.superusuario_por ?? local.superusuario_por)
+          : null,
+    });
+  }
+
+  const promoted = winnerRecord.perfil === 'medico' && otherRecord.perfil === 'superusuario';
+  if (promoted) {
+    await operations.observeRemoteHlc(incoming.versao_hlc, context.now.getTime());
+    await operations.promoteProfessional(
+      local.id,
+      otherRecord.superusuario_por,
+      context.now.toISOString(),
+    );
+  }
+
+  const grantor = winnerRecord.superusuario_por ?? otherRecord.superusuario_por;
+  if (grantor) {
+    context.grantors.set(local.uuid, grantor);
   }
 
   const deactivated = await keepDeletion(
@@ -292,7 +315,7 @@ async function applyProfessionalVersion(
     (record) => record.desativacao,
     operations.deactivateProfessional,
   );
-  if (deactivated && winner !== 'incoming') summary.professionals.updated += 1;
+  if (winner === 'incoming' || deactivated || promoted) summary.professionals.updated += 1;
 }
 
 /**
@@ -310,6 +333,9 @@ async function applyUnknownProfessional(context: Context, incoming: SyncProfessi
 
   if (matches.size === 0) {
     await operations.insertProfessional(incoming);
+    if (incoming.superusuario_por) {
+      context.grantors.set(incoming.uuid, incoming.superusuario_por);
+    }
     summary.professionals.inserted += 1;
     return;
   }
@@ -439,7 +465,12 @@ async function applyAttendance(context: Context, received: SyncAttendance) {
   // vence sempre.
   const winner = await newestVersion(context, ATTENDANCE, local, incoming);
   if (winner === 'incoming') {
-    if (!(await operations.updateAttendance(local.id, incoming))) {
+    // Preserve a exclusão local também durante a atualização, antes de remarcar.
+    const record =
+      local.ativo === 0 && incoming.ativo === 1
+        ? { ...incoming, ativo: local.ativo, exclusao: local.exclusao ?? local.last_update }
+        : incoming;
+    if (!(await operations.updateAttendance(local.id, record))) {
       await quarantine(context, ATTENDANCE_TABLE, incoming, 'marcacao_divergente');
       return;
     }
@@ -504,7 +535,13 @@ export async function applyPackage(
   coverage: VersionVector = syncPackage.vetor,
 ): Promise<ImportSummary> {
   const summary = emptySummary();
-  const context: Context = { operations, senderVector: syncPackage.vetor, now, summary };
+  const context: Context = {
+    operations,
+    senderVector: syncPackage.vetor,
+    now,
+    summary,
+    grantors: new Map(),
+  };
 
   await operations.registerPeerDevice(syncPackage.origem, now.toISOString());
   for (const alias of syncPackage.aliases_profissional) {
@@ -543,6 +580,10 @@ export async function applyPackage(
     validateProfessional,
     applyProfessional,
   );
+  // No mesmo lote, quem concedeu o perfil pode vir depois de quem o recebeu.
+  for (const [uuid, grantor] of context.grantors) {
+    await operations.fillGrantor(uuid, grantor);
+  }
   await applyAll(PATIENT.table, syncPackage.pacientes, validatePatient, applyPatient);
   await applyAll(ATTENDANCE_TABLE, syncPackage.avaliacoes, validateAttendance, applyAttendance);
 
