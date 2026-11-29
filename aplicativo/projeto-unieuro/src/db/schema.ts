@@ -266,16 +266,15 @@ ALTER TABLE avaliacao ADD COLUMN data_hora_interrupcao TEXT;
 
 /**
  * Estados depois dos três desenhos. Ata 12 (09/11): exame finalizado faz parte da
- * pesquisa e não pode ser excluído. Os gatilhos da versão 11 e o repositório da
- * exclusão usam esta lista. A regra da aplicação tem a mesma (`ESTADOS_FINALIZADOS`,
- * em `features/avaliacao/exclusao.ts`), e um teste confere que as duas batem.
+ * pesquisa e não pode ser excluído. Só os gatilhos da versão 11 usam esta lista: o
+ * código da exclusão saiu do aplicativo, mas os gatilhos continuam no banco.
  *
  * Os gatilhos ficam gravados no banco do tablet quando a versão 11 roda. Mudar esta
  * lista depois disso não muda os gatilhos já criados: é preciso uma migration nova.
  */
 export const FINALIZED_STATES = ['processando_resultado', 'erro_inferencia', 'concluida'] as const;
 
-export const FINALIZED_STATES_SQL = `(${FINALIZED_STATES.map((estado) => `'${estado}'`).join(', ')})`;
+const FINALIZED_STATES_SQL = `(${FINALIZED_STATES.map((estado) => `'${estado}'`).join(', ')})`;
 
 const FINALIZADOS = FINALIZED_STATES_SQL;
 
@@ -289,6 +288,11 @@ const FINALIZADOS = FINALIZED_STATES_SQL;
  * aceita alteração nem remoção. Os gatilhos garantem a regra no banco, por
  * qualquer caminho do código: exame finalizado não é excluído nem apagado, a
  * exclusão não é desfeita e o exame excluído não muda mais de estado.
+ *
+ * Sem uso desde a Ata 13 (16/11): a exclusão foi trocada pela marcação (versão 12) e o
+ * código dela saiu do aplicativo. As colunas `excluido_em` e `excluido_por`, a
+ * tabela `exclusao` e os gatilhos continuam no banco, porque migration publicada não
+ * se edita, mas nada no aplicativo lê nem grava neles.
  */
 const SCHEMA_V11 = `
 ALTER TABLE avaliacao ADD COLUMN excluido_em TEXT;
@@ -347,6 +351,124 @@ END;
 `;
 
 /**
+ * Versão 12: marcação do exame como teste ou material de ensino (#58), no lugar da
+ * exclusão. Na validação das histórias da R3, o cliente pediu que nada seja apagado e
+ * que a exportação deixe claro o que foi teste ou ensino (Ata 13, 16/11). O exame
+ * marcado continua nas listas e no tablet, inclusive o finalizado.
+ *
+ * As colunas guardam a marcação de agora, e a tabela `marcacao` guarda cada vez que
+ * o exame foi marcado ou desmarcado, com o profissional e a data e hora. O histórico
+ * não aceita alteração nem remoção. Os gatilhos repetem no banco que só o médico que
+ * aplicou o exame marca ou desmarca, por qualquer caminho do código, e que a marcação de
+ * agora sempre corresponde ao último registro do histórico: quem muda as colunas sem
+ * gravar antes o registro (uma sincronização futura, por exemplo) é recusado.
+ */
+const SCHEMA_V12 = `
+ALTER TABLE avaliacao ADD COLUMN marcacao TEXT CHECK (marcacao IN ('teste', 'ensino'));
+ALTER TABLE avaliacao ADD COLUMN marcado_em TEXT;
+ALTER TABLE avaliacao ADD COLUMN marcado_por INTEGER REFERENCES profissional (id);
+
+CREATE TABLE IF NOT EXISTS marcacao (
+    id INTEGER PRIMARY KEY,
+    id_avaliacao INTEGER NOT NULL REFERENCES avaliacao (id),
+    acao TEXT NOT NULL CHECK (acao IN ('marcar', 'desmarcar')),
+    tipo TEXT CHECK (tipo IN ('teste', 'ensino')),
+    id_profissional INTEGER NOT NULL REFERENCES profissional (id),
+    data_hora TEXT NOT NULL,
+    CHECK ((acao = 'marcar') = (tipo IS NOT NULL)),
+    CHECK (length(trim(data_hora)) > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_marcacao_avaliacao ON marcacao (id_avaliacao);
+
+CREATE TRIGGER IF NOT EXISTS marcacao_sem_alteracao
+BEFORE UPDATE ON marcacao
+BEGIN
+    SELECT RAISE(ABORT, 'registro de marcacao nao pode ser alterado');
+END;
+
+CREATE TRIGGER IF NOT EXISTS marcacao_sem_remocao
+BEFORE DELETE ON marcacao
+BEGIN
+    SELECT RAISE(ABORT, 'registro de marcacao nao pode ser apagado');
+END;
+
+CREATE TRIGGER IF NOT EXISTS marcacao_so_de_quem_aplicou
+BEFORE INSERT ON marcacao
+WHEN NEW.id_profissional IS NOT (SELECT id_profissional FROM avaliacao WHERE id = NEW.id_avaliacao)
+BEGIN
+    SELECT RAISE(ABORT, 'so quem aplicou o exame pode marcar ou desmarcar');
+END;
+
+CREATE TRIGGER IF NOT EXISTS avaliacao_marcada_por_quem_aplicou
+BEFORE UPDATE OF marcacao, marcado_em, marcado_por ON avaliacao
+WHEN NEW.marcacao IS NOT NULL AND NEW.marcado_por IS NOT OLD.id_profissional
+BEGIN
+    SELECT RAISE(ABORT, 'so quem aplicou o exame pode marcar ou desmarcar');
+END;
+
+CREATE TRIGGER IF NOT EXISTS avaliacao_marcacao_com_historico
+BEFORE UPDATE OF marcacao, marcado_em, marcado_por ON avaliacao
+WHEN NOT (
+    (NEW.marcacao IS NULL AND NEW.marcado_em IS NULL AND NEW.marcado_por IS NULL
+        AND (SELECT acao FROM marcacao WHERE id_avaliacao = NEW.id ORDER BY id DESC LIMIT 1)
+            IS NOT 'marcar')
+    OR EXISTS (SELECT 1 FROM marcacao m
+        WHERE m.id = (SELECT max(id) FROM marcacao WHERE id_avaliacao = NEW.id)
+          AND m.acao = 'marcar' AND m.tipo = NEW.marcacao
+          AND m.id_profissional = NEW.marcado_por AND m.data_hora = NEW.marcado_em)
+)
+BEGIN
+    SELECT RAISE(ABORT, 'marcacao sem registro no historico');
+END;
+`;
+
+/**
+ * Versão 13: resultado do modelo de IA calculado no tablet (#12). Cada exame tem no
+ * máximo um resultado, gravado na mesma transação que leva o exame a "concluida".
+ *
+ * O resultado é dado da pesquisa e não muda depois de gravado: os gatilhos impedem
+ * alterar e apagar a linha. Só um exame que espera o modelo (processando ou com erro
+ * na tentativa anterior) recebe resultado. Os mapas guardam as 64 células de 8 × 8 em
+ * float32 (256 bytes), e a versão do modelo identifica o arquivo que calculou o escore.
+ */
+const SCHEMA_V13 = `
+CREATE TABLE IF NOT EXISTS resultado_modelo (
+    id_avaliacao INTEGER PRIMARY KEY REFERENCES avaliacao (id),
+    probabilidade REAL NOT NULL CHECK (probabilidade BETWEEN 0 AND 1),
+    contribuicao_relogio REAL NOT NULL,
+    contribuicao_cubo REAL NOT NULL,
+    contribuicao_trilhas REAL NOT NULL,
+    mapa_relogio BLOB NOT NULL CHECK (length(mapa_relogio) = 256),
+    mapa_cubo BLOB NOT NULL CHECK (length(mapa_cubo) = 256),
+    mapa_trilhas BLOB NOT NULL CHECK (length(mapa_trilhas) = 256),
+    versao_modelo TEXT NOT NULL CHECK (length(trim(versao_modelo)) > 0),
+    duracao_ms INTEGER NOT NULL CHECK (duracao_ms >= 0),
+    data_hora TEXT NOT NULL CHECK (length(trim(data_hora)) > 0)
+);
+
+CREATE TRIGGER IF NOT EXISTS resultado_modelo_exame_aguardando
+BEFORE INSERT ON resultado_modelo
+WHEN (SELECT estado FROM avaliacao WHERE id = NEW.id_avaliacao)
+    NOT IN ('processando_resultado', 'erro_inferencia')
+BEGIN
+    SELECT RAISE(ABORT, 'resultado so para exame que espera o modelo');
+END;
+
+CREATE TRIGGER IF NOT EXISTS resultado_modelo_sem_alteracao
+BEFORE UPDATE ON resultado_modelo
+BEGIN
+    SELECT RAISE(ABORT, 'resultado do modelo nao pode ser alterado');
+END;
+
+CREATE TRIGGER IF NOT EXISTS resultado_modelo_sem_remocao
+BEFORE DELETE ON resultado_modelo
+BEGIN
+    SELECT RAISE(ABORT, 'resultado do modelo nao pode ser apagado');
+END;
+`;
+
+/**
  * Um passo é um script SQL ou, quando a mudança precisa de cálculo (como cifrar
  * dados já gravados), uma função que recebe o banco e o protetor de CPF.
  */
@@ -362,7 +484,9 @@ export type MigrationStep =
  * (tarefas, desenho e traçado), e a posição 6 à versão 7 (autorizações de dados),
  * a posição 7 à versão 8 (CPF do responsável legal), a posição 8 à versão 9
  * (perfil do profissional), a posição 9 à versão 10 (desistência do exame), a
- * posição 10 à versão 11 (exclusão de exame e de paciente), e assim por diante.
+ * posição 10 à versão 11 (exclusão de exame e de paciente), a posição 11 à
+ * versão 12 (marcação do exame como teste ou ensino), a posição 12 à versão 13
+ * (resultado do modelo), e assim por diante.
  * Para mudar o esquema,
  * acrescente um passo no fim; não altere os que já existem, porque os tablets com
  * o banco criado não os executam de novo.
@@ -379,6 +503,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   SCHEMA_V9,
   SCHEMA_V10,
   SCHEMA_V11,
+  SCHEMA_V12,
+  SCHEMA_V13,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

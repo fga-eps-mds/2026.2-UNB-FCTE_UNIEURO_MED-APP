@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
-import { FontFamilies, type ThemeColors } from '@/constants/theme';
+import { FontFamilies } from '@/constants/theme';
 import { FeedbackMessage } from '@/features/auth/feedback-message';
 import { returnToLogin, useSession } from '@/features/auth/session';
 import {
   confirmarProfissional,
   type ProfessionalCpfRepository,
 } from '@/features/avaliacao/confirmacao-profissional';
-import { CORES_DA_TAREFA, FUNDO_ACOLHEDOR } from '@/features/avaliacao/drawing-task.styles';
+import {
+  ampliarTexto,
+  useTemaDoPaciente,
+  type CoresDoPaciente,
+} from '@/features/avaliacao/tema-do-paciente';
 import { useSemVoltar } from '@/features/avaliacao/use-sem-voltar';
 
 export const AGRADECIMENTO = 'Muito obrigado pela sua participação!';
@@ -20,6 +24,8 @@ export const FALHA_NA_CONFERENCIA = 'Não foi possível conferir os dígitos ago
 
 type TelaFinalScreenProps = {
   repository: ProfessionalCpfRepository;
+  /** Exame que acabou de terminar. Com ele, a confirmação abre a análise do modelo (#12). */
+  exameId?: number | null;
 };
 
 /**
@@ -27,15 +33,20 @@ type TelaFinalScreenProps = {
  * resultado. Para sair dela, o profissional confirma os quatro primeiros
  * dígitos do CPF: o paciente não chega à área profissional nem ao resultado.
  * O voltar do Android não sai da tela, como nas tarefas, e a tela é sempre clara,
- * como as outras do paciente.
+ * como as outras do paciente, com o alto contraste e as letras maiores da #24.
  */
-export default function TelaFinalScreen({ repository }: Readonly<TelaFinalScreenProps>) {
+export default function TelaFinalScreen({
+  repository,
+  exameId = null,
+}: Readonly<TelaFinalScreenProps>) {
   const router = useRouter();
   const { professional } = useSession();
   const [confirmando, setConfirmando] = useState(false);
   const [digitos, setDigitos] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [conferindo, setConferindo] = useState(false);
+  const { cores, escala } = useTemaDoPaciente();
+  const styles = useMemo(() => ampliarTexto(createStyles(cores), escala), [cores, escala]);
   useSemVoltar();
 
   useEffect(() => {
@@ -56,8 +67,10 @@ export default function TelaFinalScreen({ repository }: Readonly<TelaFinalScreen
       setConferindo(true);
       const resultado = await confirmarProfissional(digitos, professional.id, repository);
       if (resultado.confirmado) {
-        // Volta à tela inicial que já está embaixo na pilha, sem abrir outra.
+        // Volta à tela inicial que já está embaixo na pilha, sem abrir outra. Com o exame,
+        // a análise abre por cima dela: o "Voltar" do resultado leva à tela inicial.
         router.dismissTo('/menu');
+        if (exameId !== null) router.push(`/analise/${exameId}`);
         return;
       }
       if (resultado.motivo === 'incorreto') setDigitos('');
@@ -134,9 +147,7 @@ export default function TelaFinalScreen({ repository }: Readonly<TelaFinalScreen
   );
 }
 
-const styles = createStyles(CORES_DA_TAREFA);
-
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: CoresDoPaciente) {
   const button = {
     minHeight: 64,
     alignItems: 'center' as const,
@@ -147,7 +158,7 @@ function createStyles(colors: ThemeColors) {
   const buttonText = { fontFamily: FontFamilies.semibold, fontSize: 20, lineHeight: 26 };
 
   return StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: FUNDO_ACOLHEDOR },
+    safeArea: { flex: 1, backgroundColor: colors.fundoAcolhedor },
     content: {
       flex: 1,
       alignSelf: 'center',

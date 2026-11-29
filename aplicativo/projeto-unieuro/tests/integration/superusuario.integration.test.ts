@@ -10,8 +10,10 @@ import {
   type PatientDetailRepository,
 } from '@/features/home/patient-detail';
 import {
+  filterPatients,
   listPatientCpfsFor,
   listPatientsFor,
+  toPatientSummary,
   type PatientListRepository,
 } from '@/features/home/patients';
 
@@ -354,7 +356,11 @@ describe('atendimentos de todos os profissionais', () => {
       lastStartedAt: '2026-10-05T17:32:00.000Z',
       lastState: 'concluida',
       attendedBy: PAULO.name,
+      professionalIds: expect.any(Array),
+      professionalNames: expect.any(Array),
     });
+    expect([...jose!.professionalIds!].sort()).toEqual([ana.id, paulo.id].sort());
+    expect([...jose!.professionalNames!].sort()).toEqual([ANA.name, PAULO.name].sort());
   });
 
   it('Cenário: médico comum não vê o que outro coletou', async () => {
@@ -437,12 +443,16 @@ describe('atendimentos de todos os profissionais', () => {
           startedAt: '2026-10-05T17:32:00.000Z',
           state: 'concluida',
           appliedBy: PAULO.name,
+          professionalId: expect.any(Number),
+          marking: null,
         },
         {
           id: expect.any(Number),
           startedAt: '2026-10-02T12:00:00.000Z',
           state: 'aguardando_consentimento',
           appliedBy: ANA.name,
+          professionalId: expect.any(Number),
+          marking: null,
         },
       ]);
     });

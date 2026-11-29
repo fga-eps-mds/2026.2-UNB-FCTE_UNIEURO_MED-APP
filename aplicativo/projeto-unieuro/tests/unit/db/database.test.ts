@@ -211,10 +211,29 @@ describe('esquema', () => {
   it('chega à versão 11 com a exclusão de exame (#58) e de paciente (#47)', () => {
     const schemaV11 = MIGRATIONS[10];
 
-    expect(SCHEMA_VERSION).toBe(11);
     expect(schemaV11).toContain('ALTER TABLE avaliacao ADD COLUMN excluido_em TEXT');
     expect(schemaV11).toContain('CREATE TABLE IF NOT EXISTS exclusao');
     expect(schemaV11).toContain('avaliacao_finalizada_sem_exclusao');
+  });
+
+  it('chega à versão 12 com a marcação do exame como teste ou ensino (#58)', () => {
+    const schemaV12 = MIGRATIONS[11];
+
+    expect(schemaV12).toContain("ADD COLUMN marcacao TEXT CHECK (marcacao IN ('teste', 'ensino'))");
+    expect(schemaV12).toContain('CREATE TABLE IF NOT EXISTS marcacao');
+    expect(schemaV12).toContain('marcacao_so_de_quem_aplicou');
+    expect(schemaV12).toContain('avaliacao_marcacao_com_historico');
+    expect(schemaV12).toContain('idx_marcacao_avaliacao');
+  });
+
+  it('chega à versão 13 com o resultado do modelo calculado no tablet (#12)', () => {
+    const schemaV13 = MIGRATIONS[12];
+
+    expect(SCHEMA_VERSION).toBe(13);
+    expect(schemaV13).toContain('CREATE TABLE IF NOT EXISTS resultado_modelo');
+    expect(schemaV13).toContain('resultado_modelo_exame_aguardando');
+    expect(schemaV13).toContain('resultado_modelo_sem_alteracao');
+    expect(schemaV13).toContain('resultado_modelo_sem_remocao');
   });
 });
 
