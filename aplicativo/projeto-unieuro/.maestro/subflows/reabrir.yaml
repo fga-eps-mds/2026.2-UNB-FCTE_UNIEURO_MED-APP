@@ -1,0 +1,5 @@
+# Fecha e abre o app de novo, sem apagar dados. Serve para sair de uma tela sem volta.
+appId: com.hgaldino05.projetounieuro
+---
+- launchApp:
+    stopApp: true
