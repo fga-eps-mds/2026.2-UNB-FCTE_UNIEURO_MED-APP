@@ -1,6 +1,7 @@
 import { createExportRepository } from '@/db/export-repository';
 import { createMarkingRepository } from '@/db/marking-repository';
 
+import { gravarExamePontuado, RESULTADO_DE_TESTE } from '../../test-support/exame-pontuado';
 import { PNG_DO_RELOGIO, gravarExamesParaExportar } from '../../test-support/exames-para-exportar';
 import {
   BRUNO,
@@ -119,36 +120,6 @@ describe('createExportRepository', () => {
     expect(pacientes.flatMap((p) => p.exames).every((e) => e.aplicadoPor === undefined)).toBe(true);
   });
 
-  describe('exclusão lógica (#58, #47)', () => {
-    const excluir = (atendimentoId: number) =>
-      tablet.database.runAsync(
-        "UPDATE avaliacao SET excluido_em = '2026-11-01T10:00:00.000Z' WHERE id = ?",
-        [atendimentoId],
-      );
-
-    it('não lê o exame excluído, nem os desenhos e traçados dele', async () => {
-      const [jose] = await repository().lerExames(tablet.anaId, ids.jose.id);
-      const [comDesenho] = jose.exames;
-      expect(comDesenho.tarefas).toHaveLength(1);
-
-      await excluir(comDesenho.id);
-      const [depois] = await repository().lerExames(tablet.anaId, ids.jose.id);
-
-      expect(depois.exames.map((exame) => exame.id)).not.toContain(comDesenho.id);
-      expect(depois.exames).toHaveLength(1);
-      expect(depois.exames.flatMap((exame) => exame.tarefas)).toEqual([]);
-    });
-
-    it('o paciente com todos os exames excluídos não sai no arquivo', async () => {
-      const [antonio] = await repository().lerExames(tablet.anaId, ids.antonio.id);
-      await excluir(antonio.exames[0].id);
-
-      await expect(repository().lerExames(tablet.anaId, ids.antonio.id)).resolves.toEqual([]);
-      const todos = await repository().lerExames(tablet.anaId);
-      expect(todos.map((p) => p.id)).toEqual([ids.jose.id]);
-    });
-  });
-
   describe('marcação como teste ou material de ensino (#58)', () => {
     const marcacoes = () => createMarkingRepository(async () => tablet.database);
 
@@ -221,24 +192,12 @@ describe('createExportRepository', () => {
       await expect(repository().lerExames(carlos.id, undefined, 1)).resolves.toEqual([]);
     });
 
-    it('não lê exame de outro profissional nem exame excluído', async () => {
+    it('não lê exame de outro profissional', async () => {
       // Exame 4 pertence ao Bruno na fixture gravarExamesParaExportar
       await expect(repository().lerExames(tablet.anaId, undefined, 4)).resolves.toEqual([]);
-
-      await tablet.database.runAsync(
-        "UPDATE avaliacao SET excluido_em = '2026-11-01T10:00:00.000Z' WHERE id = 1",
-      );
-      await expect(repository().lerExames(tablet.anaId, undefined, 1)).resolves.toEqual([]);
     });
   });
 });
-
-async function excluirOExameDoAntonio() {
-  await tablet.database.runAsync(
-    'UPDATE avaliacao SET excluido_em = ?, excluido_por = ? WHERE id_paciente = ?',
-    ['2026-10-20T12:00:00.000Z', tablet.anaId, ids.antonio.id],
-  );
-}
 
 describe('lerExamesDeTodos (#138)', () => {
   const tornarSuperusuario = (id: number) =>
@@ -294,13 +253,65 @@ describe('lerExamesDeTodos (#138)', () => {
     await expect(repository().lerExamesDeTodos(tablet.anaId)).resolves.toEqual([]);
     await expect(repository().lerExamesDeTodos(tablet.anaId + 99)).resolves.toEqual([]);
   });
+});
 
-  it('não lê os exames excluídos', async () => {
-    await tornarSuperusuario(tablet.anaId);
-    await excluirOExameDoAntonio();
+describe('resultado do modelo (#12)', () => {
+  it('lê o escore, a contribuição de cada desenho e a versão do modelo do exame pontuado', async () => {
+    const exameId = await gravarExamePontuado(tablet, { profissionalId: tablet.anaId });
 
-    const pacientes = await repository().lerExamesDeTodos(tablet.anaId);
+    const pacientes = await repository().lerExames(tablet.anaId, undefined, exameId);
 
-    expect(pacientes.map((p) => p.dataNascimento)).toEqual(['1948-10-07', '1945-05-05']);
+    const [exame] = pacientes[0].exames;
+    expect(exame.estado).toBe('concluida');
+    expect(exame.resultado).toEqual({
+      probabilidade: RESULTADO_DE_TESTE.probability,
+      contribuicoes: RESULTADO_DE_TESTE.contributions,
+      versaoModelo: RESULTADO_DE_TESTE.modelVersion,
+    });
+  });
+
+  it('não leva os mapas de 8 × 8 nem a duração: eles ficam só no tablet', async () => {
+    const exameId = await gravarExamePontuado(tablet, { profissionalId: tablet.anaId });
+
+    const [paciente] = await repository().lerExames(tablet.anaId, undefined, exameId);
+
+    expect(Object.keys(paciente.exames[0].resultado!).sort()).toEqual([
+      'contribuicoes',
+      'probabilidade',
+      'versaoModelo',
+    ]);
+  });
+
+  it('exame ainda esperando o modelo, ou sem desenhos, vem com resultado nulo', async () => {
+    const esperando = await gravarExamePontuado(tablet, {
+      profissionalId: tablet.anaId,
+      resultado: null,
+    });
+
+    const [paciente] = await repository().lerExames(tablet.anaId, undefined, esperando);
+
+    expect(paciente.exames[0].estado).toBe('processando_resultado');
+    expect(paciente.exames[0].resultado).toBeNull();
+    const [jose] = await repository().lerExames(tablet.anaId, ids.jose.id);
+    expect(jose.exames.every((exame) => exame.resultado === null)).toBe(true);
+  });
+
+  it('o exame pontuado aparece uma vez só, sem duplicar linhas na junção', async () => {
+    const exameId = await gravarExamePontuado(tablet, { profissionalId: tablet.anaId });
+
+    const pacientes = await repository().lerExames(tablet.anaId);
+    const exames = pacientes.flatMap((paciente) => paciente.exames);
+
+    expect(exames.filter((exame) => exame.id === exameId)).toHaveLength(1);
+    expect(exames).toHaveLength(4);
+  });
+
+  it('o resultado do exame de outro médico não sai pela exportação de quem não o aplicou', async () => {
+    const bruno = (await tablet.repository.findByEmail(BRUNO.email))!;
+    const exameId = await gravarExamePontuado(tablet, { profissionalId: tablet.anaId });
+
+    const deBruno = await repository().lerExames(bruno.id, undefined, exameId);
+
+    expect(deBruno).toEqual([]);
   });
 });

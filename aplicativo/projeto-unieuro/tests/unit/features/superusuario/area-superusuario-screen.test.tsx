@@ -92,6 +92,15 @@ describe('layout da área', () => {
     );
     expect(conteudo.paddingHorizontal).toBe(40);
   });
+
+  it('o conteúdo cresce com a lista de contas, para a tela rolar', () => {
+    renderizar(superusuario, 'Médicos cadastrados');
+
+    const conteudo = StyleSheet.flatten(
+      screen.UNSAFE_getByType(ScrollView).props.contentContainerStyle,
+    );
+    expect(conteudo).toMatchObject({ flex: 0, flexGrow: 1 });
+  });
 });
 
 describe('Cenário: acesso de um profissional comum', () => {

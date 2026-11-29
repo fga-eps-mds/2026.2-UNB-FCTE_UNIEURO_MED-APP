@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/session';
@@ -14,6 +14,7 @@ export const SUBTITULO_AREA =
   'Gerencie as contas dos médicos e veja os exames de todos. Tudo funciona neste tablet, sem internet.';
 export const PERFIL_SUPERUSUARIO = 'Superusuário';
 export const BOTAO_EXAMES_DE_TODOS = 'Ver exames de todos';
+const local = StyleSheet.create({ rolavel: { flex: 0, flexGrow: 1 } });
 
 type AreaSuperusuarioScreenProps = {
   /**
@@ -77,7 +78,7 @@ export default function AreaSuperusuarioScreen({
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[home.body, isWide && home.bodyWide]}>
+      <ScrollView contentContainerStyle={[home.body, local.rolavel, isWide && home.bodyWide]}>
         <View style={home.titleRow}>
           <View style={home.titleBlock}>
             <Text accessibilityRole="header" style={home.title}>

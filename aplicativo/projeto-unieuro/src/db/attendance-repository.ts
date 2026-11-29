@@ -4,6 +4,13 @@ import type { CpfProtector } from '@/db/cpf-protection';
 import { cpfProtector } from '@/db/cpf-runtime';
 import { getDatabase } from '@/db/database';
 
+/** Nome e ficha só são retornados se o profissional puder ver o paciente. */
+export type ExistingPatientRecord = {
+  id: number;
+  name: string | null;
+  recordNumber: string | null;
+};
+
 /**
  * Paciente pronto para gravar. Espelha o `NewPatient` da regra do atendimento:
  * o banco não importa tipos da camada de aplicação, e a `composition.ts` da
@@ -134,11 +141,10 @@ const toPatientRecord = (row: PatientRow): Omit<PatientWithExamsRecord, 'exams'>
 });
 
 // Só os atendimentos do profissional informado entram na contagem e no mais
-// recente: um médico não vê o que outro coletou no mesmo tablet. Os excluídos
-// (#47 e #58) também ficam de fora. O desempate
+// recente: um médico não vê o que outro coletou no mesmo tablet. O desempate
 // pelo id cobre dois atendimentos com o mesmo horário de início.
 //
-// O selo do paciente (`marcacoes`) só vem quando todos os exames visíveis estão marcados:
+// O selo do paciente (`marcacoes`) só vem quando todos os exames dele estão marcados:
 // com um exame ainda da pesquisa, o paciente não saiu dela (#47).
 //
 // O MAX e o ORDER BY comparam `data_hora_inicio` como texto. Isso só ordena
@@ -149,14 +155,17 @@ const LIST_ATTENDED_PATIENTS = `SELECT p.id, p.nome, p.numero_ficha,
     COUNT(a.id) AS total,
     MAX(a.data_hora_inicio) AS ultimo_inicio,
     (SELECT r.estado FROM avaliacao r
-      WHERE r.id_paciente = p.id AND r.id_profissional = ? AND r.excluido_em IS NULL
+      WHERE r.id_paciente = p.id AND r.id_profissional = ?
       ORDER BY r.data_hora_inicio DESC, r.id DESC LIMIT 1) AS ultimo_estado,
     CASE WHEN COUNT(a.marcacao) = COUNT(a.id)
       THEN GROUP_CONCAT(DISTINCT a.marcacao) END AS marcacoes
   FROM paciente p
   JOIN avaliacao a ON a.id_paciente = p.id
-  WHERE a.id_profissional = ? AND a.excluido_em IS NULL
+  WHERE a.id_profissional = ?
   GROUP BY p.id`;
+
+const PATIENT_ATTENDED_BY_REQUESTER = `EXISTS (SELECT 1 FROM avaliacao a
+    WHERE a.id_paciente = p.id AND a.id_profissional = ?)`;
 
 // O paciente só existe para o profissional que o atendeu: um médico não vê o que
 // outro coletou no mesmo tablet. Quem pede um paciente que não atendeu recebe o
@@ -165,29 +174,25 @@ const FIND_PATIENT_OF_PROFESSIONAL = `SELECT p.id, p.nome, p.numero_ficha, p.dat
     p.escolaridade_anos, p.sexo
   FROM paciente p
   WHERE p.id = ?
-    AND EXISTS (SELECT 1 FROM avaliacao a
-      WHERE a.id_paciente = p.id AND a.id_profissional = ? AND a.excluido_em IS NULL)`;
+    AND ${PATIENT_ATTENDED_BY_REQUESTER}`;
 
 // Mesmo critério da lista: `data_hora_inicio` é comparada como texto, o que só
 // ordena certo com datas no formato de `toISOString()`, em UTC.
 const LIST_EXAMS_OF_PATIENT = `SELECT id, data_hora_inicio, estado, id_profissional, marcacao
   FROM avaliacao
-  WHERE id_paciente = ? AND id_profissional = ? AND excluido_em IS NULL
+  WHERE id_paciente = ? AND id_profissional = ?
   ORDER BY data_hora_inicio DESC, id DESC`;
 
 // Só o superusuário com a conta ativa pode ver o que outro médico coletou (#49).
 // A condição vai dentro das consultas "de todos", e não só na tela: para qualquer
 // outro profissional elas não devolvem linha nenhuma, por qualquer caminho do código.
-const REQUESTER_IS_SUPERUSER = `EXISTS (SELECT 1 FROM profissional s
+export const REQUESTER_IS_SUPERUSER = `EXISTS (SELECT 1 FROM profissional s
     WHERE s.id = ? AND s.perfil = 'superusuario' AND s.ativo = 1)`;
 
 // Atendimento mais recente do paciente, entre os de todos os profissionais, com o
 // mesmo desempate pelo id da consulta do médico.
-//
-// As consultas "de todos" também ignoram os exames excluídos (#47 e #58): eles
-// continuam no tablet, mas saem das listas do superusuário como saem das do médico.
 const LATEST_ATTENDANCE = `FROM avaliacao r
-      WHERE r.id_paciente = p.id AND r.excluido_em IS NULL
+      WHERE r.id_paciente = p.id
       ORDER BY r.data_hora_inicio DESC, r.id DESC LIMIT 1`;
 
 const PROFESSIONAL_NAME_SEPARATOR = String.fromCharCode(31);
@@ -203,17 +208,17 @@ const LIST_ALL_ATTENDED_PATIENTS = `SELECT p.id, p.nome, p.numero_ficha,
     GROUP_CONCAT(DISTINCT a.id_profissional) AS profissionais,
     (SELECT GROUP_CONCAT(m.nome, char(31)) FROM profissional m
       WHERE m.id IN (SELECT x.id_profissional FROM avaliacao x
-        WHERE x.id_paciente = p.id AND x.excluido_em IS NULL))
+        WHERE x.id_paciente = p.id))
       AS nomes_profissionais
   FROM paciente p
   JOIN avaliacao a ON a.id_paciente = p.id
-  WHERE a.excluido_em IS NULL AND ${REQUESTER_IS_SUPERUSER}
+  WHERE ${REQUESTER_IS_SUPERUSER}
   GROUP BY p.id`;
 
 const LIST_ALL_ATTENDED_PATIENT_CPFS = `SELECT DISTINCT p.id, p.cpf_cifrado
   FROM paciente p
   JOIN avaliacao a ON a.id_paciente = p.id
-  WHERE a.excluido_em IS NULL AND ${REQUESTER_IS_SUPERUSER}`;
+  WHERE ${REQUESTER_IS_SUPERUSER}`;
 
 // Paciente atendido por qualquer profissional, para a tela do paciente do
 // superusuário. Para outro profissional, não há paciente: o mesmo resultado de
@@ -222,7 +227,7 @@ const FIND_ANY_ATTENDED_PATIENT = `SELECT p.id, p.nome, p.numero_ficha, p.data_n
     p.escolaridade_anos, p.sexo
   FROM paciente p
   WHERE p.id = ?
-    AND EXISTS (SELECT 1 FROM avaliacao a WHERE a.id_paciente = p.id AND a.excluido_em IS NULL)
+    AND EXISTS (SELECT 1 FROM avaliacao a WHERE a.id_paciente = p.id)
     AND ${REQUESTER_IS_SUPERUSER}`;
 
 // Exames do paciente aplicados por todos os profissionais, com o nome de quem
@@ -232,13 +237,13 @@ const LIST_ALL_EXAMS_OF_PATIENT = `SELECT a.id, a.data_hora_inicio, a.estado, a.
     a.marcacao, m.nome AS aplicado_por
   FROM avaliacao a
   JOIN profissional m ON m.id = a.id_profissional
-  WHERE a.id_paciente = ? AND a.excluido_em IS NULL AND ${REQUESTER_IS_SUPERUSER}
+  WHERE a.id_paciente = ? AND ${REQUESTER_IS_SUPERUSER}
   ORDER BY a.data_hora_inicio DESC, a.id DESC`;
 
 const LIST_ATTENDED_PATIENT_CPFS = `SELECT DISTINCT p.id, p.cpf_cifrado
   FROM paciente p
   JOIN avaliacao a ON a.id_paciente = p.id
-  WHERE a.id_profissional = ? AND a.excluido_em IS NULL`;
+  WHERE a.id_profissional = ?`;
 
 const INSERT_PATIENT = `INSERT INTO paciente
   (nome, cpf_cifrado, cpf_indice, data_nascimento, escolaridade_anos, sexo, criacao, last_update, numero_ficha)
@@ -315,11 +320,26 @@ export function createAttendanceRepository(
   return {
     async findPatientByCpf(cpf: string): Promise<{ id: number } | null> {
       const database = await open();
-      const row = await database.getFirstAsync<{ id: number }>(
+      return database.getFirstAsync<{ id: number }>(
         'SELECT id FROM paciente WHERE cpf_indice = ? LIMIT 1',
         [await protector.blindIndex(cpf)],
       );
-      return row ? { id: row.id } : null;
+    },
+
+    /** Encontra a ficha pelo índice cego e aplica a regra de acesso à identificação. */
+    async findPatientByCpfForProfessional(
+      cpf: string,
+      professionalId: number,
+    ): Promise<ExistingPatientRecord | null> {
+      const database = await open();
+      return database.getFirstAsync<ExistingPatientRecord>(
+        `SELECT p.id, visivel.nome AS name, visivel.numero_ficha AS recordNumber
+         FROM paciente p
+         LEFT JOIN paciente visivel ON visivel.id = p.id
+           AND (${PATIENT_ATTENDED_BY_REQUESTER} OR ${REQUESTER_IS_SUPERUSER})
+         WHERE p.cpf_indice = ? LIMIT 1`,
+        [professionalId, professionalId, await protector.blindIndex(cpf)],
+      );
     },
 
     /** Nome e ficha do paciente do atendimento, para identificá-lo no termo (#21). Não lê o CPF. */
