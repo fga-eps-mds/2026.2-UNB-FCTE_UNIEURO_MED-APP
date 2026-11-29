@@ -165,6 +165,19 @@ Desistência e retomada, usando a conta já criada:
 sh .maestro/rodar-partes.sh desistencia entrar
 ```
 
+Recusa do termo e responsável legal, usando a conta já criada:
+
+```bash
+sh .maestro/rodar-partes.sh recusa entrar
+```
+
+```bash
+sh .maestro/rodar-partes.sh responsavel entrar
+```
+
+O fluxo do responsável legal para na instrução da tarefa 1. Para rodar outro depois
+dele, use `entrar`.
+
 ### Retomar de onde falhou
 
 Não repita o que já passou. Informe a parte em que quer recomeçar, por exemplo:
@@ -195,8 +208,10 @@ permite retomar.
 | `desistir`                      | tarefa 2                       | Desiste, confere a tela e retoma               |
 | `tela-final`                    | tela de agradecimento          | Confirma o CPF e espera o resultado            |
 | `conferir`                      | resultado                      | Volta e confere "Concluído" no paciente        |
+| `recusa`                        | termo                          | Recusa, confere que o exame foi cancelado      |
+| `responsavel`                   | termo                          | Responsável legal assina, com o CPF conferido  |
 
-Para rodar os dois fluxos inteiros de uma vez, cada um apagando os dados:
+Para rodar os quatro fluxos inteiros de uma vez, cada um apagando os dados:
 
 ```bash
 MAESTRO_CLI_NO_ANALYTICS=1 maestro test .maestro
@@ -214,7 +229,7 @@ falhas no celular era do próprio app.
 ## 8. Esteira no GitHub Actions
 
 O workflow [`e2e.yml`](../../../.github/workflows/e2e.yml) compila um APK de teste e
-roda os dois fluxos em um emulador de tablet. Leva cerca de 26 minutos.
+roda os quatro fluxos em um emulador de tablet. Leva cerca de meia hora.
 
 - Roda no PR para a `main` e à mão, em _Actions → Testes de ponta a ponta → Run
   workflow_ (o disparo manual aparece depois que o arquivo chegar à `develop`).

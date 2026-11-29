@@ -17,7 +17,7 @@ adb shell wm density 160
 adb install -r "$1" || exit 1
 
 rodar_fluxo() {
-  if sh .maestro/rodar-partes.sh "$1" >"$log" 2>&1; then resultado=0; else resultado=1; fi
+  if sh .maestro/rodar-partes.sh "$@" >"$log" 2>&1; then resultado=0; else resultado=1; fi
   cat "$log"
   grep -E '^(PASSOU|FALHOU)' "$log" | anotar notice "Partes do fluxo $1"
   [ "$resultado" -eq 0 ] && return 0
@@ -31,5 +31,10 @@ rodar_fluxo() {
   return 1
 }
 
-# A desistência usa a conta que o fluxo principal criou.
-rodar_fluxo principal && rodar_fluxo desistencia
+# Os demais usam a conta que o fluxo principal criou. A recusa e o responsável legal
+# entram de novo no app, para a falha de um não esconder o resultado do outro.
+rodar_fluxo principal && rodar_fluxo desistencia || exit 1
+falhas=0
+rodar_fluxo recusa entrar || falhas=1
+rodar_fluxo responsavel entrar || falhas=1
+exit "$falhas"

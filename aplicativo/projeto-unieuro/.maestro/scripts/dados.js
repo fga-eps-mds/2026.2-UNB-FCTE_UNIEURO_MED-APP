@@ -17,3 +17,8 @@ output.paciente = {
   nascimento: '01011950',
   escolaridade: '5',
 };
+
+// Responsável legal que assina pelo paciente.
+output.responsavel = {
+  cpf: '12345678909',
+};
