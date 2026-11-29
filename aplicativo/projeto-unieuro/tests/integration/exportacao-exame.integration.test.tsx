@@ -9,6 +9,7 @@ import { createMarkingRepository } from '@/db/marking-repository';
 import { SessionProvider, type SessionProfessional } from '@/features/auth/session';
 import { exportarExames } from '@/features/exportacao/exportacao';
 import { validarNoEsquema } from '../test-support/esquema-exportacao';
+import { gravarExamePontuado, RESULTADO_DE_TESTE } from '../test-support/exame-pontuado';
 import { gravarExamesParaExportar, PNG_DO_RELOGIO } from '../test-support/exames-para-exportar';
 import {
   ANA,
@@ -159,6 +160,81 @@ describe('exportar XML de um exame solo na tela de resultado (#22)', () => {
       '<marcacao tipo="teste" marcadaEm="2026-10-20T09:15:00.000Z" crm="12345" uf="DF"/>',
     );
     await expect(validarNoEsquema(salvos[0].conteudo)).resolves.toEqual([]);
+  });
+
+  describe('resultado do modelo no XML do exame (#12)', () => {
+    async function exportarExamePontuado(opcoes: { termoRecusadoDepois?: boolean } = {}) {
+      const exameId = await gravarExamePontuado(tablet, { profissionalId: ana.id });
+      // O fluxo real nunca pontua exame sem aceite; aqui o termo muda depois do escore, para
+      // provar que o arquivo confere o aceite na hora de exportar.
+      if (opcoes.termoRecusadoDepois) {
+        await tablet.database.runAsync(
+          'UPDATE consentimento SET aceito = 0, assinatura_png = NULL WHERE id_avaliacao = ?',
+          [exameId],
+        );
+      }
+      abrirResultado(ana, exameId);
+      const user = userEvent.setup();
+
+      await user.press(await screen.findByRole('button', { name: 'Exportar exame (XML)' }));
+      await user.press(screen.getByRole('button', { name: 'Salvar arquivo' }));
+      screen.unmount();
+      return { exameId, conteudo: salvos[0].conteudo };
+    }
+
+    it('leva o escore, a contribuição de cada desenho e a versão do modelo, e valida no esquema', async () => {
+      const { conteudo } = await exportarExamePontuado();
+
+      expect(conteudo).toContain(
+        `<resultado disponivel="sim" probabilidade="${RESULTADO_DE_TESTE.probability}" versaoModelo="${RESULTADO_DE_TESTE.modelVersion}">`,
+      );
+      expect(conteudo).toContain('<contribuicao tarefa="relogio" valor="0.8"/>');
+      expect(conteudo).toContain('<contribuicao tarefa="cubo" valor="-0.1"/>');
+      expect(conteudo).toContain('<contribuicao tarefa="trilhas" valor="0.4"/>');
+      expect(conteudo).not.toContain('disponivel="nao"');
+      await expect(validarNoEsquema(conteudo)).resolves.toEqual([]);
+    });
+
+    it('não leva o mapa do modelo nem dado pessoal junto com o escore', async () => {
+      const { conteudo } = await exportarExamePontuado();
+
+      expect(conteudo).not.toMatch(/mapa|duracao/i);
+      expect(conteudo).not.toMatch(/José|52998224725|2026-000\d|1948-03-14/);
+    });
+
+    it('exportar de novo o mesmo exame gera o mesmo resultado no arquivo', async () => {
+      const { exameId, conteudo } = await exportarExamePontuado();
+      abrirResultado(ana, exameId);
+      const user = userEvent.setup();
+      await user.press(await screen.findByRole('button', { name: 'Exportar exame (XML)' }));
+      await user.press(screen.getByRole('button', { name: 'Salvar arquivo' }));
+      screen.unmount();
+
+      const bloco = (xml: string) => xml.match(/<resultado[\s\S]*?<\/resultado>/)![0];
+      expect(salvos).toHaveLength(2);
+      expect(bloco(salvos[1].conteudo)).toBe(bloco(conteudo));
+    });
+
+    it('com o termo recusado, o escore gravado no tablet não sai no arquivo', async () => {
+      const { conteudo } = await exportarExamePontuado({ termoRecusadoDepois: true });
+
+      expect(conteudo).toContain('aceito="nao"');
+      expect(conteudo).not.toContain('<resultado');
+      expect(conteudo).not.toContain(String(RESULTADO_DE_TESTE.probability));
+      await expect(validarNoEsquema(conteudo)).resolves.toEqual([]);
+    });
+
+    it('exame que ainda não foi pontuado sai com disponivel="nao"', async () => {
+      abrirResultado(ana, 1);
+      const user = userEvent.setup();
+
+      await user.press(await screen.findByRole('button', { name: 'Exportar exame (XML)' }));
+      await user.press(screen.getByRole('button', { name: 'Salvar arquivo' }));
+      screen.unmount();
+
+      expect(salvos[0].conteudo).toContain('<resultado disponivel="nao"/>');
+      await expect(validarNoEsquema(salvos[0].conteudo)).resolves.toEqual([]);
+    });
   });
 
   it('superusuário vendo exame de outro médico não exporta nem gera arquivo', async () => {
