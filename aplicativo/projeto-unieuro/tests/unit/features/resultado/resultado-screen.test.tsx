@@ -1,7 +1,10 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
+import { Children, type ReactElement } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
+import { BrandPalette } from '@/constants/theme';
 import { SessionProvider, type SessionProfessional } from '@/features/auth/session';
 import { montarResultado, type ExameComDesenhos } from '@/features/resultado/resultado';
 import { FALHA_AO_EXPORTAR } from '@/features/exportacao/exportar-xml-dialog';
@@ -19,6 +22,7 @@ import {
   AGUARDANDO_CALCULO,
   CALCULAR_RESULTADO,
   ERRO_ANTERIOR,
+  FaixaNaoDiagnostico,
   NAO_E_DIAGNOSTICO,
   PESO_NO_ESCORE,
   TEXTO_DO_RASTREIO,
@@ -262,6 +266,29 @@ describe('Cenário: resultado do modelo no tablet (#12)', () => {
     expect(screen.getByText(TEXTO_DO_RASTREIO)).toBeOnTheScreen();
     expect(screen.queryByText(/vgg16|Calculado no tablet/)).toBeNull();
     expect(screen.queryByText(MODELO_INDISPONIVEL)).toBeNull();
+  });
+
+  it('a faixa de não diagnóstico abre a tela, em vinho, com texto branco e o ícone', () => {
+    renderizar({ resultado: montarResultado(COM_MODELO) });
+
+    const [primeiro] = Children.toArray(screen.UNSAFE_getByType(ScrollView).props.children);
+    expect((primeiro as ReactElement).type).toBe(FaixaNaoDiagnostico);
+
+    const faixa = screen.getByTestId('faixa-nao-diagnostico');
+    expect(StyleSheet.flatten(faixa.props.style).backgroundColor).toBe(BrandPalette.deepWine);
+    expect(StyleSheet.flatten(screen.getByText(NAO_E_DIAGNOSTICO).props.style).color).toBe(
+      BrandPalette.white,
+    );
+    expect(screen.UNSAFE_getByType(MaterialCommunityIcons).props).toMatchObject({
+      name: 'alert-octagon',
+      color: BrandPalette.white,
+    });
+  });
+
+  it('sem o resultado calculado, a faixa não aparece', () => {
+    renderizar({ resultado: montarResultado({ ...TODOS, state: 'processando_resultado' }) });
+
+    expect(screen.queryByText(NAO_E_DIAGNOSTICO)).toBeNull();
   });
 
   it('cada desenho mostra quanto pesou no escore e para que lado', () => {

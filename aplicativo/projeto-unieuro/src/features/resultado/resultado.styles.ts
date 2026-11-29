@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { FontFamilies, type ThemeColors } from '@/constants/theme';
+import { BrandPalette, FontFamilies, type ThemeColors } from '@/constants/theme';
 
 /** Altura da imagem de cada desenho no cartão. A imagem se ajusta sem distorcer. */
 export const ALTURA_DESENHO = 260;
@@ -81,12 +81,20 @@ export function createResultadoStyles(theme: ThemeColors) {
     },
     semDesenhoTexto: { ...corpo, color: theme.textSecondary, textAlign: 'center' },
     modelo: { gap: 16 },
-    faixaDiagnostico: { padding: 14, borderRadius: 14, backgroundColor: theme.errorBg },
+    faixaDiagnostico: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+      padding: 14,
+      borderRadius: 14,
+      backgroundColor: BrandPalette.deepWine,
+    },
     faixaDiagnosticoTexto: {
       ...corpo,
-      color: theme.error,
+      flexShrink: 1,
+      color: BrandPalette.white,
       fontFamily: FontFamilies.bold,
-      textAlign: 'center',
     },
     escore: { gap: 4 },
     escoreRotulo: rotulo,

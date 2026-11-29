@@ -24,6 +24,7 @@ import {
 } from '@/features/resultado/resultado';
 import { MapaSobreODesenho } from '@/features/resultado/mapa-sobre-o-desenho';
 import {
+  FaixaNaoDiagnostico,
   InfluenciaCard,
   ModeloPendente,
   ResultadoDoModeloCard,
@@ -105,6 +106,8 @@ export default function ResultadoScreen({
 
       {resultado ? (
         <ScrollView contentContainerStyle={[styles.content, largo && styles.contentWide]}>
+          {resultado.modelo && <FaixaNaoDiagnostico styles={styles} />}
+
           <View style={styles.cabecalho}>
             <Text accessibilityRole="header" style={styles.titulo}>
               {TITULO_RESULTADO}

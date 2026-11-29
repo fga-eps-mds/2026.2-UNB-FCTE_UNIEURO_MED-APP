@@ -1,9 +1,12 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, Text, View } from 'react-native';
 
+import { BrandPalette } from '@/constants/theme';
 import type { InfluenciaDoDesenho, ModeloDoResultado } from '@/features/resultado/resultado';
 import type { ResultadoStyles } from '@/features/resultado/resultado.styles';
 
 export const NAO_E_DIAGNOSTICO = 'Este resultado não é diagnóstico';
+const TAMANHO_DO_ICONE = 24;
 export const ROTULO_PROBABILIDADE = 'Probabilidade de CCL';
 export const TEXTO_DO_RASTREIO =
   'O escore indica a chance de comprometimento cognitivo leve calculada pelo modelo a partir dos três desenhos. Ele serve para rastreio e não substitui a avaliação clínica.';
@@ -23,6 +26,22 @@ const ROTULO_DA_CLASSE: Record<ModeloDoResultado['classe'], string> = {
 export const formatarProbabilidade = (valor: number) => valor.toFixed(2).replace('.', ',');
 const formatarPercentual = (valor: number) => `${Math.round(valor * 100)} %`;
 
+/** Obrigatória no topo de toda tela que mostra o resultado do modelo (guia de identidade visual). */
+export function FaixaNaoDiagnostico({ styles }: Readonly<{ styles: ResultadoStyles }>) {
+  return (
+    <View testID="faixa-nao-diagnostico" style={styles.faixaDiagnostico}>
+      <MaterialCommunityIcons
+        name="alert-octagon"
+        size={TAMANHO_DO_ICONE}
+        color={BrandPalette.white}
+      />
+      <Text accessibilityRole="alert" style={styles.faixaDiagnosticoTexto}>
+        {NAO_E_DIAGNOSTICO}
+      </Text>
+    </View>
+  );
+}
+
 export function ResultadoDoModeloCard({
   modelo,
   styles,
@@ -30,11 +49,6 @@ export function ResultadoDoModeloCard({
   const probabilidade = formatarProbabilidade(modelo.probabilidade);
   return (
     <View style={styles.modelo}>
-      <View style={styles.faixaDiagnostico}>
-        <Text accessibilityRole="alert" style={styles.faixaDiagnosticoTexto}>
-          {NAO_E_DIAGNOSTICO}
-        </Text>
-      </View>
       <View
         accessible
         accessibilityLabel={`${ROTULO_PROBABILIDADE}: ${probabilidade}. Classe prevista: ${ROTULO_DA_CLASSE[modelo.classe]}`}
