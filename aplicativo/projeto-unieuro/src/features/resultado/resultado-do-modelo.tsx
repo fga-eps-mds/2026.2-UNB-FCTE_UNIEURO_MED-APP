@@ -94,8 +94,8 @@ export function InfluenciaCard({
   influencia,
   styles,
 }: Readonly<{ titulo: string; influencia: InfluenciaDoDesenho; styles: ResultadoStyles }>) {
-  const lado =
-    influencia.puxaPara === 'ccl' ? 'puxou o escore para CCL' : 'puxou o escore para sem CCL';
+  // Em termos que o médico usa (#14, "linguagem clínica"), sem o jargão do modelo.
+  const lado = influencia.puxaPara === 'ccl' ? 'pesou para CCL' : 'pesou para sem indício de CCL';
   const percentual = formatarPercentual(influencia.parteDoPeso);
   return (
     <View

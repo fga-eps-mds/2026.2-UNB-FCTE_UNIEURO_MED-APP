@@ -16,8 +16,7 @@ import {
 } from '@/features/resultado/resultado.styles';
 
 const styles = createResultadoStyles(Colors.light);
-const DESTAQUE =
-  'O trecho que mais puxou o escore para CCL fica na parte de cima, à esquerda do desenho.';
+const DESTAQUE = 'A região que mais pesou para CCL fica na posição das 11 horas do relógio.';
 
 // Imagem duas vezes mais larga que alta.
 const MAPA: MapaDoDesenho = {

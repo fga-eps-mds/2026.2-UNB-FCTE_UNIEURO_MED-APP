@@ -10,8 +10,8 @@ import {
 } from '@/features/resultado/resultado.styles';
 
 export const ONDE_PESOU = 'Onde o desenho pesou';
-export const LEGENDA_CCL = 'Puxou para CCL';
-export const LEGENDA_SEM_CCL = 'Puxou para sem CCL';
+export const LEGENDA_CCL = 'Pesou para CCL';
+export const LEGENDA_SEM_CCL = 'Pesou para sem indício de CCL';
 export const COMO_LER_O_MAPA =
   'As regiões coloridas são as que mais mudariam o escore se aquela parte do traço não existisse.';
 
