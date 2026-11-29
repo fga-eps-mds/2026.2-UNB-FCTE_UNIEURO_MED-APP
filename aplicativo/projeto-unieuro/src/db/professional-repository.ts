@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { REQUESTER_IS_SUPERUSER } from '@/db/attendance-repository';
 import type { CpfProtector } from '@/db/cpf-protection';
 import { cpfProtector } from '@/db/cpf-runtime';
 import { getDatabase } from '@/db/database';
@@ -57,6 +58,29 @@ type ProfessionalRow = {
   superusuario_por: number | null;
 };
 
+/** Conta como a área do superusuário lista. Não traz a senha nem o CPF. */
+export type ProfessionalAccount = {
+  id: number;
+  name: string;
+  email: string;
+  crmNumber: string;
+  crmState: string;
+  active: boolean;
+  superuser: boolean;
+  examCount: number;
+};
+
+type ProfessionalAccountRow = {
+  id: number;
+  nome: string;
+  email: string;
+  crm_numero: string;
+  uf_crm: string;
+  ativo: number;
+  perfil: string;
+  exames: number;
+};
+
 const SELECT_PROFESSIONAL =
   'SELECT id, nome, email, crm_numero, uf_crm, senha_hash, criacao, last_update, ativo, desativacao, perfil, superusuario_por FROM profissional';
 
@@ -74,6 +98,16 @@ const INSERT_SUPERUSER = `INSERT INTO profissional (${INSERT_COLUMNS}, superusua
     THEN NOT EXISTS (SELECT 1 FROM profissional WHERE perfil = 'superusuario')
     ELSE EXISTS (SELECT 1 FROM profissional WHERE id = ? AND perfil = 'superusuario' AND ativo = 1)
   END`;
+
+// Uma linha por profissional, com quantos exames ele aplicou. Quem ainda não
+// aplicou nenhum também aparece, com 0.
+const LIST_ACCOUNTS = `SELECT p.id, p.nome, p.email, p.crm_numero, p.uf_crm, p.ativo, p.perfil,
+    COUNT(a.id) AS exames
+  FROM profissional p
+  LEFT JOIN avaliacao a ON a.id_profissional = p.id
+  WHERE ${REQUESTER_IS_SUPERUSER}
+  GROUP BY p.id
+  ORDER BY p.nome`;
 
 const toProfessional = (row: ProfessionalRow): Professional => ({
   id: row.id,
@@ -296,6 +330,21 @@ export function createProfessionalRepository(
       return result.changes > 0;
     },
 
+    async listAccounts(requesterId: number): Promise<ProfessionalAccount[]> {
+      const database = await open();
+      const rows = await database.getAllAsync<ProfessionalAccountRow>(LIST_ACCOUNTS, [requesterId]);
+      return rows.map((row) => ({
+        id: row.id,
+        name: row.nome,
+        email: row.email,
+        crmNumber: row.crm_numero,
+        crmState: row.uf_crm,
+        active: row.ativo === 1,
+        superuser: row.perfil === 'superusuario',
+        examCount: row.exames,
+      }));
+    },
+
     /**
      * Desativa a conta sem apagar o registro: os exames aplicados por ela
      * continuam ligados ao profissional. Uma conta já desativada não muda.
@@ -307,6 +356,47 @@ export function createProfessionalRepository(
          WHERE id = ? AND ativo = 1`,
         [deactivatedAt, deactivatedAt, id],
       );
+    },
+
+    /**
+     * Desativa a conta do médico `targetId`, a pedido do superusuário `actorId`.
+     * Só acontece se quem pede é superusuário com a conta ativa e se a conta alvo é de
+     * um médico ainda ativo. A condição vai no
+     * próprio UPDATE, como em `promoteToSuperuser`. Devolve `false` quando nada mudou.
+     */
+    async deactivateDoctor(
+      targetId: number,
+      actorId: number,
+      deactivatedAt: string,
+    ): Promise<boolean> {
+      const database = await open();
+      const result = await database.runAsync(
+        `UPDATE profissional SET ativo = 0, desativacao = ?, last_update = ?
+         WHERE id = ? AND ativo = 1 AND perfil = 'medico' AND ${REQUESTER_IS_SUPERUSER}`,
+        [deactivatedAt, deactivatedAt, targetId, actorId],
+      );
+      return result.changes > 0;
+    },
+
+    /**
+     * Troca a senha do médico `targetId`, a pedido do superusuário `actorId`, para
+     * quando o médico esquece a senha. O alvo é
+     * um médico com a conta ativa e quem pede é superusuário ativo. Devolve `false`
+     * quando nada mudou.
+     */
+    async resetDoctorPassword(
+      targetId: number,
+      actorId: number,
+      passwordHash: string,
+      updatedAt: string,
+    ): Promise<boolean> {
+      const database = await open();
+      const result = await database.runAsync(
+        `UPDATE profissional SET senha_hash = ?, last_update = ?
+         WHERE id = ? AND ativo = 1 AND perfil = 'medico' AND ${REQUESTER_IS_SUPERUSER}`,
+        [passwordHash, updatedAt, targetId, actorId],
+      );
+      return result.changes > 0;
     },
   };
 }
