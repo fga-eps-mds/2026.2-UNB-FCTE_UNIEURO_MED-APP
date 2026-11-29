@@ -221,17 +221,22 @@
 
   <xs:complexType name="Resultado">
     <!--
-      Resultado do modelo de IA embarcado (#12). Com disponivel="nao" (exame ainda sem
+      Resultado do modelo de IA embarcado (#12, #22). Com disponivel="nao" (exame ainda sem
       pontuação), o elemento vai vazio. Com disponivel="sim", vão a probabilidade de
       comprometimento cognitivo leve (CCL) do exame, a versão do modelo e a contribuição
       de cada um dos três desenhos. É apoio à decisão e não é diagnóstico.
+
+      Quem garante essa regra é o gerador do arquivo (xml-exportacao.ts), com teste. O
+      XSD 1.0 não consegue impor atributo que depende do valor de outro, então
+      probabilidade, versaoModelo e contribuicao ficam opcionais no esquema, e um arquivo
+      com disponivel="nao" e probabilidade, ou com disponivel="sim" sem ela, também valida.
     -->
     <xs:sequence>
       <!-- Na escala do logit: positiva puxa o escore para CCL, negativa para o normal. -->
       <xs:element name="contribuicao" type="Contribuicao" minOccurs="0" maxOccurs="3"/>
     </xs:sequence>
     <xs:attribute name="disponivel" type="SimNao" use="required"/>
-    <!-- De 0 a 1. Só com disponivel="sim". -->
+    <!-- De 0 a 1. O gerador só a escreve com disponivel="sim"; o esquema não impõe isso. -->
     <xs:attribute name="probabilidade">
       <xs:simpleType>
         <xs:restriction base="xs:double">
