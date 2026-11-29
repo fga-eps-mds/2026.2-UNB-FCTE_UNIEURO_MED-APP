@@ -295,6 +295,203 @@ describe('banco da versão 8, de antes do perfil', () => {
   });
 });
 
+describe('contas listadas na área do superusuário (#119)', () => {
+  // Quem pede a lista em quase todos os casos
+  let tauil: Awaited<ReturnType<typeof criarAdministrador>>;
+
+  beforeEach(async () => {
+    tauil = await criarAdministrador();
+  });
+
+  const contaDe = async (email: string) =>
+    (await professionals.listAccounts(tauil.id)).find((account) => account.email === email);
+
+  it('conta os exames que cada profissional aplicou', async () => {
+    const ana = await cadastrar(ANA);
+    const paulo = await cadastrar(PAULO);
+    await attendances.createAttendance({
+      patient: JOSE,
+      professionalId: ana.id,
+      startedAt: '2026-10-02T12:00:00.000Z',
+    });
+    const jose = (await attendances.findPatientByCpf(JOSE.cpf))!;
+    await attendances.createAttendance({
+      patient: { id: jose.id },
+      professionalId: ana.id,
+      startedAt: '2026-10-05T17:32:00.000Z',
+    });
+    await attendances.createAttendance({
+      patient: MARIA,
+      professionalId: paulo.id,
+      startedAt: '2026-10-03T13:00:00.000Z',
+    });
+
+    expect((await contaDe(ANA.email))?.examCount).toBe(2);
+    expect((await contaDe(PAULO.email))?.examCount).toBe(1);
+  });
+
+  it('lista com 0 exames quem ainda não aplicou nenhum', async () => {
+    await cadastrar(ANA);
+
+    expect((await contaDe(ANA.email))?.examCount).toBe(0);
+  });
+
+  it('lista em ordem alfabética, com o superusuário e as contas desativadas', async () => {
+    const paulo = await cadastrar(PAULO);
+    await cadastrar(ANA);
+    await professionals.deactivate(paulo.id, AGORA);
+
+    const contas = await professionals.listAccounts(tauil.id);
+
+    expect(contas.map(({ name, active, superuser }) => [name, active, superuser])).toEqual([
+      [ANA.name, true, false],
+      [TAUIL.name, true, true],
+      [PAULO.name, false, false],
+    ]);
+  });
+
+  it('não traz a senha nem o CPF de ninguém', async () => {
+    await cadastrar(ANA);
+
+    const contas = await professionals.listAccounts(tauil.id);
+
+    expect(JSON.stringify(contas)).not.toContain('hash-da-senha');
+    expect(JSON.stringify(contas)).not.toContain(ANA.cpf);
+  });
+
+  it('não responde a um médico comum, nem chamada direto', async () => {
+    const ana = await cadastrar(ANA);
+
+    await expect(professionals.listAccounts(ana.id)).resolves.toEqual([]);
+  });
+
+  it('não responde a um superusuário com a conta desativada', async () => {
+    await cadastrar(ANA);
+    await professionals.deactivate(tauil.id, AGORA);
+
+    await expect(professionals.listAccounts(tauil.id)).resolves.toEqual([]);
+  });
+
+  it('não responde a quem não existe', async () => {
+    await cadastrar(ANA);
+
+    await expect(professionals.listAccounts(9999)).resolves.toEqual([]);
+  });
+});
+
+describe('superusuário desativa a conta de um médico', () => {
+  let tauil: Awaited<ReturnType<typeof criarAdministrador>>;
+  let ana: Awaited<ReturnType<typeof cadastrar>>;
+
+  beforeEach(async () => {
+    tauil = await criarAdministrador();
+    ana = await cadastrar(ANA);
+  });
+
+  it('desativa a conta do médico, com a data, sem apagar o registro', async () => {
+    await expect(professionals.deactivateDoctor(ana.id, tauil.id, AGORA)).resolves.toBe(true);
+
+    expect(await professionals.findById(ana.id)).toMatchObject({
+      active: false,
+      deactivatedAt: AGORA,
+      updatedAt: AGORA,
+    });
+  });
+
+  it('um médico comum não desativa ninguém, nem chamada direto', async () => {
+    const paulo = await cadastrar(PAULO);
+
+    await expect(professionals.deactivateDoctor(ana.id, paulo.id, AGORA)).resolves.toBe(false);
+    expect((await professionals.findById(ana.id))!.active).toBe(true);
+  });
+
+  it('um superusuário com a conta desativada não desativa ninguém', async () => {
+    await professionals.deactivate(tauil.id, AGORA);
+
+    await expect(professionals.deactivateDoctor(ana.id, tauil.id, AGORA)).resolves.toBe(false);
+    expect((await professionals.findById(ana.id))!.active).toBe(true);
+  });
+
+  it('um superusuário não desativa outro superusuário', async () => {
+    await professionals.insertSuperuser(conta(PAULO), tauil.id);
+    const paulo = (await professionals.findByEmail(PAULO.email))!;
+
+    await expect(professionals.deactivateDoctor(paulo.id, tauil.id, AGORA)).resolves.toBe(false);
+    await expect(professionals.deactivateDoctor(tauil.id, tauil.id, AGORA)).resolves.toBe(false);
+    expect((await professionals.findById(paulo.id))!.active).toBe(true);
+  });
+
+  it('não mexe numa conta já desativada, e a data da primeira desativação fica', async () => {
+    await professionals.deactivate(ana.id, '2026-11-01T12:00:00.000Z');
+
+    await expect(professionals.deactivateDoctor(ana.id, tauil.id, AGORA)).resolves.toBe(false);
+    expect((await professionals.findById(ana.id))!.deactivatedAt).toBe('2026-11-01T12:00:00.000Z');
+  });
+});
+
+describe('superusuário redefine a senha de um médico', () => {
+  let tauil: Awaited<ReturnType<typeof criarAdministrador>>;
+  let ana: Awaited<ReturnType<typeof cadastrar>>;
+
+  beforeEach(async () => {
+    tauil = await criarAdministrador();
+    ana = await cadastrar(ANA);
+  });
+
+  const senhaDe = async (id: number) => (await professionals.findById(id))!.passwordHash;
+
+  it('troca a senha do médico e a data da última alteração', async () => {
+    await expect(
+      professionals.resetDoctorPassword(ana.id, tauil.id, 'novo-hash', AGORA),
+    ).resolves.toBe(true);
+
+    expect(await professionals.findById(ana.id)).toMatchObject({
+      passwordHash: 'novo-hash',
+      updatedAt: AGORA,
+    });
+  });
+
+  it('um médico comum não troca a senha de ninguém, nem chamada direto', async () => {
+    const paulo = await cadastrar(PAULO);
+
+    await expect(
+      professionals.resetDoctorPassword(ana.id, paulo.id, 'novo-hash', AGORA),
+    ).resolves.toBe(false);
+    await expect(senhaDe(ana.id)).resolves.toBe('hash-da-senha');
+  });
+
+  it('um superusuário com a conta desativada não troca a senha de ninguém', async () => {
+    await professionals.deactivate(tauil.id, AGORA);
+
+    await expect(
+      professionals.resetDoctorPassword(ana.id, tauil.id, 'novo-hash', AGORA),
+    ).resolves.toBe(false);
+    await expect(senhaDe(ana.id)).resolves.toBe('hash-da-senha');
+  });
+
+  it('não troca a senha de um superusuário, nem a do próprio', async () => {
+    await professionals.insertSuperuser(conta(PAULO), tauil.id);
+    const paulo = (await professionals.findByEmail(PAULO.email))!;
+
+    await expect(
+      professionals.resetDoctorPassword(paulo.id, tauil.id, 'novo-hash', AGORA),
+    ).resolves.toBe(false);
+    await expect(
+      professionals.resetDoctorPassword(tauil.id, tauil.id, 'novo-hash', AGORA),
+    ).resolves.toBe(false);
+    await expect(senhaDe(paulo.id)).resolves.toBe('hash-da-senha');
+  });
+
+  it('não troca a senha de uma conta desativada', async () => {
+    await professionals.deactivate(ana.id, AGORA);
+
+    await expect(
+      professionals.resetDoctorPassword(ana.id, tauil.id, 'novo-hash', AGORA),
+    ).resolves.toBe(false);
+    await expect(senhaDe(ana.id)).resolves.toBe('hash-da-senha');
+  });
+});
+
 describe('atendimentos de todos os profissionais', () => {
   let tauil: { id: number; superuser: boolean };
   let ana: { id: number; superuser: boolean };

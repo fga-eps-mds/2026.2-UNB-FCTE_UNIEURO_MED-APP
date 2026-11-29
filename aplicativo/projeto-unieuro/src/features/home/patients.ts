@@ -1,3 +1,4 @@
+import { normalize } from '@/features/shared/busca';
 import { lerMarcacao, type TipoMarcacao } from '@/features/avaliacao/marcacao';
 
 /**
@@ -177,13 +178,6 @@ export function toPatientSummary(patient: AttendedPatient): PatientSummary {
     ...(markings.length === 0 ? {} : { markings }),
   };
 }
-
-const normalize = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 
 // Compara instantes, e não textos: "2026-10-05T23:30:00Z" e
 // "2026-10-05T20:30:00-03:00" são o mesmo momento escrito de formas diferentes.
