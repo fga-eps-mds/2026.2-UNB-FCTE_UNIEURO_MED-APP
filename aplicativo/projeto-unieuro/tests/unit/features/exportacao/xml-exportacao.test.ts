@@ -5,6 +5,7 @@ import {
   type CabecalhoExportacao,
   type ExameExportado,
   type PacienteExportado,
+  type ResultadoExportado,
 } from '@/features/exportacao/xml-exportacao';
 
 import { validarNoEsquema } from '../../../test-support/esquema-exportacao';
@@ -267,6 +268,82 @@ describe('XML da exportação (#22)', () => {
     });
 
     expect(xml).toContain('versaoAplicativo="1.0 &lt;beta&gt; &amp; &quot;rc&quot; &apos;x&apos;"');
+  });
+});
+
+describe('resultado do modelo no XML (#12)', () => {
+  const RESULTADO: ResultadoExportado = {
+    probabilidade: 0.67,
+    contribuicoes: { relogio: 0.8, cubo: -0.1, trilhas: 0.4 },
+    versaoModelo: 'vgg16-semente1-v1.7',
+  };
+  const comResultado = (resultado: ResultadoExportado | null = RESULTADO) =>
+    gerarXmlDeExportacao([paciente([exameConcluido({ resultado })])], CABECALHO);
+
+  it('leva o escore, a versão do modelo e a contribuição de cada desenho, na ordem das tarefas', () => {
+    const xml = comResultado();
+
+    expect(xml).toContain(
+      '<resultado disponivel="sim" probabilidade="0.67" versaoModelo="vgg16-semente1-v1.7">',
+    );
+    expect(xml).toContain('<contribuicao tarefa="relogio" valor="0.8"/>');
+    expect(xml).toContain('<contribuicao tarefa="cubo" valor="-0.1"/>');
+    expect(xml).toContain('<contribuicao tarefa="trilhas" valor="0.4"/>');
+    expect(xml.indexOf('tarefa="relogio" valor')).toBeLessThan(xml.indexOf('tarefa="cubo" valor'));
+    expect(xml.indexOf('tarefa="cubo" valor')).toBeLessThan(xml.indexOf('tarefa="trilhas" valor'));
+    expect(xml).not.toContain('disponivel="nao"');
+  });
+
+  it('o XML com resultado passa no exportacao-v1.xsd', async () => {
+    await expect(validarNoEsquema(comResultado())).resolves.toEqual([]);
+  });
+
+  it('exame sem pontuação continua com disponivel="nao", sem número nenhum', async () => {
+    for (const exame of [exameConcluido(), exameConcluido({ resultado: null })]) {
+      const xml = gerarXmlDeExportacao([paciente([exame])], CABECALHO);
+
+      expect(xml).toContain('<resultado disponivel="nao"/>');
+      expect(xml).not.toContain('probabilidade');
+      expect(xml).not.toContain('<contribuicao');
+      await expect(validarNoEsquema(xml)).resolves.toEqual([]);
+    }
+  });
+
+  it('mesmo resultado, mesmo XML', () => {
+    expect(comResultado()).toBe(comResultado({ ...RESULTADO }));
+  });
+
+  it('escore nos extremos do intervalo é aceito pelo esquema', async () => {
+    for (const probabilidade of [0, 1]) {
+      await expect(
+        validarNoEsquema(comResultado({ ...RESULTADO, probabilidade })),
+      ).resolves.toEqual([]);
+    }
+  });
+
+  it('o esquema recusa escore fora de 0 a 1 e contribuição de tarefa desconhecida', async () => {
+    const foraDoIntervalo = comResultado().replace('probabilidade="0.67"', 'probabilidade="1.4"');
+    const tarefaDesconhecida = comResultado().replace('tarefa="cubo"', 'tarefa="memoria"');
+
+    expect((await validarNoEsquema(foraDoIntervalo)).join('\n')).toMatch(/probabilidade/);
+    expect((await validarNoEsquema(tarefaDesconhecida)).join('\n')).toMatch(/tarefa/);
+  });
+
+  it('sem TCLE aceito, o escore não sai, mesmo gravado no tablet', () => {
+    const recusa = exameConcluido({
+      termo: { ...exameConcluido().termo!, aceito: false },
+      resultado: RESULTADO,
+    });
+    const xml = gerarXmlDeExportacao([paciente([recusa])], CABECALHO);
+
+    expect(xml).not.toContain('<resultado');
+    expect(xml).not.toContain('0.67');
+  });
+
+  it('escapa a versão do modelo', () => {
+    const xml = comResultado({ ...RESULTADO, versaoModelo: 'v1 <teste> & "x"' });
+
+    expect(xml).toContain('versaoModelo="v1 &lt;teste&gt; &amp; &quot;x&quot;"');
   });
 });
 

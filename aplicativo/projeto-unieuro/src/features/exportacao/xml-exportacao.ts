@@ -56,6 +56,18 @@ export type MarcacaoExportada = {
   crmUf: string;
 };
 
+/**
+ * Resultado do modelo de IA para o exame (#12): o escore geral, o quanto cada desenho pesou
+ * nele e a versão do modelo que calculou. Os mapas de 8 × 8 ficam só no tablet.
+ */
+export type ResultadoExportado = {
+  /** Probabilidade de comprometimento cognitivo leve (CCL), de 0 a 1. */
+  probabilidade: number;
+  /** Contribuição de cada desenho, na escala do logit: positiva puxa o escore para CCL. */
+  contribuicoes: Readonly<Record<TarefaExportada['tipo'], number>>;
+  versaoModelo: string;
+};
+
 export type ExameExportado = {
   /** Número interno do exame no tablet. */
   id: number;
@@ -67,6 +79,8 @@ export type ExameExportado = {
   /** Marcação como teste ou material de ensino (#58); `null` se o exame não foi marcado. */
   marcacao: MarcacaoExportada | null;
   tarefas: readonly TarefaExportada[];
+  /** Resultado do modelo (#12); `null` ou ausente se o exame ainda não foi pontuado. */
+  resultado?: ResultadoExportado | null;
 };
 
 export type PacienteExportado = {
@@ -174,6 +188,27 @@ function xmlDaTarefa(tarefa: TarefaExportada): string {
   return linhas.join('\n');
 }
 
+const TIPOS_DE_TAREFA: readonly TarefaExportada['tipo'][] = ['relogio', 'cubo', 'trilhas'];
+
+// Exame sem pontuação (ainda esperando o modelo, ou com erro no cálculo) sai sem número.
+// O escore e as contribuições vão no valor exato do banco, para o mesmo exame gerar o
+// mesmo XML.
+function xmlDoResultado(resultado: ResultadoExportado | null): string {
+  if (!resultado) return '      <resultado disponivel="nao"/>';
+  return [
+    `      <resultado${atributos({
+      disponivel: true,
+      probabilidade: resultado.probabilidade,
+      versaoModelo: resultado.versaoModelo,
+    })}>`,
+    ...TIPOS_DE_TAREFA.map(
+      (tipo) =>
+        `        <contribuicao${atributos({ tarefa: tipo, valor: resultado.contribuicoes[tipo] })}/>`,
+    ),
+    '      </resultado>',
+  ].join('\n');
+}
+
 function xmlDoExame(exame: ExameExportado, paciente: PacienteExportado): string {
   const aceito = consentiu(exame);
   const linhas = [
@@ -218,8 +253,7 @@ function xmlDoExame(exame: ExameExportado, paciente: PacienteExportado): string 
   }
   if (aceito) {
     linhas.push(...exame.tarefas.map(xmlDaTarefa));
-    // O modelo de IA ainda não está no aplicativo: nenhum exame tem resultado.
-    linhas.push('      <resultado disponivel="nao"/>');
+    linhas.push(xmlDoResultado(exame.resultado ?? null));
   }
   linhas.push('    </exame>');
   return linhas.join('\n');
