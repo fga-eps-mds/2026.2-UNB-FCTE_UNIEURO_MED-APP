@@ -315,7 +315,7 @@ describe('Cenário: resultado completo, com onde cada desenho pesou (#14)', () =
     traces: { relogio: traco, cubo: traco, trilhas: traco },
   };
   // A mesma célula do mapa, dita nos termos de cada desenho.
-  const NO_RELOGIO = 'A região que mais pesou para CCL fica perto do 11 do relógio.';
+  const NO_RELOGIO = 'A região que mais pesou para CCL fica na posição das 11 horas do relógio.';
   const NAS_TRILHAS = 'A região que mais pesou para CCL fica perto do círculo 5 das trilhas.';
 
   it('mostra sobre o desenho onde ele pesou, com a posição em texto', () => {
@@ -334,7 +334,7 @@ describe('Cenário: resultado completo, com onde cada desenho pesou (#14)', () =
     renderizar({ resultado: montarResultado(COM_MAPA) });
 
     // A posição vem em termos do próprio desenho: a hora no relógio e o círculo nas trilhas.
-    expect(screen.getByText(/perto do 11 do relógio/)).toBeOnTheScreen();
+    expect(screen.getByText(/na posição das 11 horas do relógio/)).toBeOnTheScreen();
     expect(screen.getByText(/perto do círculo 5 das trilhas/)).toBeOnTheScreen();
     expect(screen.getAllByText(/pesou para (CCL|sem indício de CCL)/).length).toBeGreaterThan(0);
     // Nenhum texto da tela fala como o modelo: grade, célula, oclusão, logit ou "puxou".

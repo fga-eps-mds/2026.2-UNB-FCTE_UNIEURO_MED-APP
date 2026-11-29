@@ -95,13 +95,15 @@ describe('mapa sobre o desenho (#14)', () => {
   });
 
   // Cenário "linguagem clínica" (#14): a posição em termos de cada desenho, e não da grade.
-  describe('no relógio, diz a hora do mostrador mais próxima', () => {
+  describe('no relógio, diz a posição da hora mais próxima no mostrador', () => {
     it.each([
-      [4, 'perto do 12 do relógio'],
-      [7, 'perto do 2 do relógio'],
-      [31, 'perto do 3 do relógio'],
-      [59, 'perto do 6 do relógio'],
-      [32, 'perto do 9 do relógio'],
+      [4, 'na posição das 12 horas do relógio'],
+      [5, 'na posição de 1 hora do relógio'],
+      [7, 'na posição das 2 horas do relógio'],
+      [31, 'na posição das 3 horas do relógio'],
+      [59, 'na posição das 6 horas do relógio'],
+      [32, 'na posição das 9 horas do relógio'],
+      [2, 'na posição das 11 horas do relógio'],
       [27, 'no centro do relógio, onde ficam os ponteiros'],
       [36, 'no centro do relógio, onde ficam os ponteiros'],
     ])('a célula %i fica %s', (celula, onde) => {

@@ -16,7 +16,7 @@ import {
 } from '@/features/resultado/resultado.styles';
 
 const styles = createResultadoStyles(Colors.light);
-const DESTAQUE = 'A região que mais pesou para CCL fica perto do 11 do relógio.';
+const DESTAQUE = 'A região que mais pesou para CCL fica na posição das 11 horas do relógio.';
 
 // Imagem duas vezes mais larga que alta.
 const MAPA: MapaDoDesenho = {

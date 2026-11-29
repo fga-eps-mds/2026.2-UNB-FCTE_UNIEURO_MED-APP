@@ -80,7 +80,8 @@ function posicaoNoCubo(horizontal: number, vertical: number): string {
 
 /**
  * Hora do mostrador mais próxima da região, pelo ângulo em relação ao centro da caixa do
- * desenho: o 12 fica em cima e as horas seguem o sentido dos ponteiros.
+ * desenho: o 12 fica em cima e as horas seguem o sentido dos ponteiros. A frase fala da
+ * posição das horas, e não do número: o paciente pode ter escrito o 11 em outro lugar.
  */
 function posicaoNoRelogio(horizontal: number, vertical: number): string {
   const dx = horizontal - 0.5;
@@ -89,7 +90,7 @@ function posicaoNoRelogio(horizontal: number, vertical: number): string {
     return 'no centro do relógio, onde ficam os ponteiros';
   const graus = (Math.atan2(dx, -dy) * 180) / Math.PI;
   const hora = ((Math.round(graus / GRAUS_POR_HORA) % 12) + 12) % 12 || 12;
-  return `perto do ${hora} do relógio`;
+  return hora === 1 ? 'na posição de 1 hora do relógio' : `na posição das ${hora} horas do relógio`;
 }
 
 type Quadro = { largura: number; altura: number };
