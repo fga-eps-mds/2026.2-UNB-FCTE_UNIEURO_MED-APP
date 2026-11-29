@@ -76,6 +76,8 @@ describe('Cenário: escore geral', () => {
     expect(screen.getByText(ROTULO_PROBABILIDADE)).toBeOnTheScreen();
     expect(screen.getByText(NAO_E_DIAGNOSTICO)).toBeOnTheScreen();
     expect(screen.queryByText(AGUARDANDO_CALCULO)).not.toBeOnTheScreen();
+    // Ata 12: o resultado traz só a probabilidade, sem faixa nem indicação de incerteza.
+    expect(screen.queryByText(/faixa|intervalo|incerteza|±/i)).not.toBeOnTheScreen();
   });
 
   it('o escore sai do que está gravado no banco, e os três desenhos continuam na tela', async () => {
@@ -112,7 +114,10 @@ describe('Cenário: escore geral', () => {
   });
 });
 
-describe('Cenário: mesmo exame, mesmo escore', () => {
+// O cenário "mesmo exame, mesmo escore" da #12 fala do cálculo repetido do modelo. Aqui só se
+// confere o que o aplicativo faz com o escore já gravado; o cálculo de novo não é coberto, porque
+// o ONNX não roda no Jest.
+describe('Escore gravado não muda', () => {
   it('abrir o exame de novo mostra exatamente o mesmo escore, sem recalcular', async () => {
     const exameId = await pontuar();
     const repository = createModelResultRepository(async () => mockTablet.database);
