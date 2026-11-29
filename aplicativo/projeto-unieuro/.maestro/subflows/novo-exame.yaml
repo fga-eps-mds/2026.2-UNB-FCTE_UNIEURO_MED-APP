@@ -24,6 +24,10 @@ appId: com.hgaldino05.projetounieuro
 - scrollUntilVisible:
     element: 'Ir para o termo de consentimento'
 - tapOn: 'Ir para o termo de consentimento'
+# Um segundo exame do mesmo paciente passa pelo aviso do CPF já cadastrado (#140).
+- tapOn:
+    text: 'Continuar com esta ficha'
+    optional: true
 - extendedWaitUntil:
     visible: 'Etapa 2 de 5.*'
     timeout: 15000
