@@ -8,20 +8,20 @@ computador e controla o aparelho pelo cabo USB, por cima do APK instalado.
 
 ## 1. Situação em 29/11/2026
 
-| Fluxo                    | Emulador de tablet (Android 14) | Moto X4 (Android 9), 28/11  | Tablet      |
-| ------------------------ | ------------------------------- | --------------------------- | ----------- |
-| Principal                | Passou                          | Parou na confirmação do CPF | A confirmar |
-| Desistência e retomada   | Passou                          | Parou na confirmação do CPF | A confirmar |
-| Recusa do termo          | Passou                          | Não rodado                  | A confirmar |
-| Responsável legal assina | Passou                          | Não rodado                  | A confirmar |
+| Fluxo                    | Emulador de tablet (Android 14) | Moto X4 (Android 9), 28/11  | Tablet, 29/11 |
+| ------------------------ | ------------------------------- | --------------------------- | ------------- |
+| Principal                | Passou                          | Parou na confirmação do CPF | Passou        |
+| Desistência e retomada   | Passou                          | Parou na confirmação do CPF | Passou        |
+| Recusa do termo          | Passou                          | Não rodado                  | Passou        |
+| Responsável legal assina | Passou                          | Não rodado                  | Passou        |
 
 No emulador (1280 x 800), os quatro fluxos passaram, incluindo a análise do modelo, o
 resultado e a situação "Concluído"
 ([execução](https://github.com/fga-eps-mds/2026.2-UNB-FCTE_UNIEURO_MED-APP/actions/runs/46310589455)).
 
 No primeiro teste em tablet, o cadastro parava no campo "Confirmar senha", porque
-ele fica ao lado de "Senha" e o toque voltava ao primeiro campo. Foi corrigido em
-29/11 e passou no emulador; falta repetir no tablet (`git pull` antes).
+ele fica ao lado de "Senha" e o toque voltava ao primeiro campo. Depois da correção,
+os testes passaram no tablet em 29/11.
 
 ## 2. O que instalar no computador
 
@@ -248,7 +248,7 @@ Tente novamente." e não há como sair da tela. Para sair, é preciso fechar o a
 exame fica em "Processando" e a análise do modelo não roda.
 
 - Visto no Moto X4 com Android 9. A equipe constatou que depende da versão do
-  Android; no emulador com Android 14 a confirmação funciona.
+  Android; no emulador com Android 14 e no tablet a confirmação funciona.
 - A correção está com o Henrique, na branch da sincronização.
 
 ### B. A tela de desenho não cabe em celular
