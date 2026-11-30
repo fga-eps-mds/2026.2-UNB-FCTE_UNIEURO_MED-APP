@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { createCpfProtector } from '@/db/cpf-protection';
+import { createCpfProtector, type CpfProtector } from '@/db/cpf-protection';
 import { migrate } from '@/db/database';
 import { createProfessionalRepository } from '@/db/professional-repository';
 import { hashPassword } from '@/features/auth/password';
@@ -52,22 +52,27 @@ export function hashDaSenhaDeTeste(): Promise<string> {
 export type TabletDeTeste = {
   database: SQLiteDatabase;
   repository: ReturnType<typeof createProfessionalRepository>;
+  protector: CpfProtector;
   temp: TempDatabase;
   reabrir(): Promise<void>;
   encerrar(): Promise<void>;
   fechar(): Promise<void>;
 };
 
-export async function abrirTablet(): Promise<TabletDeTeste> {
+// Cada tablet tem a sua chave de CPF, como nos aparelhos.
+export const protetorComChave = (byte: number) =>
+  createCpfProtector(async () => new Uint8Array(32).fill(byte), webCryptoAesGcm);
+
+export async function abrirTablet(protector: CpfProtector = cpfProtector): Promise<TabletDeTeste> {
   const temp = createTempDatabase();
   let fechado = false;
 
   const abrir = async () => {
     const database = temp.open();
-    await migrate(database, cpfProtector);
+    await migrate(database, protector);
     fechado = false;
     tablet.database = database;
-    tablet.repository = createProfessionalRepository(async () => database, cpfProtector);
+    tablet.repository = createProfessionalRepository(async () => database, protector);
   };
 
   const fecharBanco = async () => {
@@ -78,6 +83,7 @@ export async function abrirTablet(): Promise<TabletDeTeste> {
 
   const tablet = {
     temp,
+    protector,
     async reabrir() {
       await fecharBanco();
       await abrir();
@@ -113,4 +119,38 @@ export async function abrirTabletComAnaEBruno(): Promise<TabletComAnaEBruno> {
 
   const ana = await tablet.repository.findByEmail(ANA.email);
   return Object.assign(tablet, { anaId: ana!.id });
+}
+
+export const TAUIL = {
+  name: 'Carlos Bernardo Tauil',
+  email: 'carlos.tauil@unieuro.com.br',
+  crmNumber: '12771',
+  crmState: 'DF',
+};
+export const CPF_DO_TAUIL = '39053344705';
+const SENHA_DO_TAUIL = 'senha-do-tauil';
+
+let hashDoTauil: Promise<string> | undefined;
+
+export type TabletComSuperusuario = TabletComAnaEBruno & { brunoId: number; tauilId: number };
+
+/**
+ * Ana e Bruno, médicos, e Tauil, o superusuário do tablet, criado como a conta do administrador.
+ */
+export async function abrirTabletComSuperusuario(): Promise<TabletComSuperusuario> {
+  const tablet = await abrirTabletComAnaEBruno();
+  hashDoTauil ??= hashPassword(SENHA_DO_TAUIL);
+  await tablet.repository.insertSuperuser(
+    {
+      ...TAUIL,
+      cpf: CPF_DO_TAUIL,
+      passwordHash: await hashDoTauil,
+      createdAt: '2026-09-26T13:00:00.000Z',
+    },
+    null,
+  );
+
+  const bruno = await tablet.repository.findByEmail(BRUNO.email);
+  const tauil = await tablet.repository.findByEmail(TAUIL.email);
+  return Object.assign(tablet, { brunoId: bruno!.id, tauilId: tauil!.id });
 }

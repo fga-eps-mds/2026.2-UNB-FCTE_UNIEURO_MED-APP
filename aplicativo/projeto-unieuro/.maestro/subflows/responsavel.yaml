@@ -1,0 +1,93 @@
+# Responsável legal assina o termo (#21). O CPF dele não pode ser o do paciente; com
+# outro CPF válido, o exame começa. Começa no termo e termina na instrução da tarefa 1.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Uso das imagens: Sim'
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: 'Uso das imagens: Sim'
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Uso futuro: Sim'
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: 'Uso futuro: Sim'
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Responsável legal'
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: 'Responsável legal'
+
+# Primeiro com o CPF do próprio paciente, que o app precisa recusar.
+- repeat:
+    times: 8
+    while:
+      notVisible: "000\\.000\\.000-00"
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.paciente.cpf}
+- hideKeyboard
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 45%
+          duration: 800
+- swipe:
+    from: 'Área de assinatura'
+    direction: RIGHT
+- tapOn: 'Assinar e iniciar'
+- extendedWaitUntil:
+    visible: "O CPF do responsável não pode ser igual ao do paciente\\."
+    timeout: 15000
+- assertNotVisible: 'Tarefa 1 de 3'
+
+# Trocar para "Paciente" e voltar limpa o CPF digitado.
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Paciente'
+    commands:
+      - swipe:
+          start: 75%, 40%
+          end: 75%, 60%
+          duration: 800
+- tapOn: 'Paciente'
+- tapOn: 'Responsável legal'
+- repeat:
+    times: 8
+    while:
+      notVisible: "000\\.000\\.000-00"
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.responsavel.cpf}
+- hideKeyboard
+- tapOn: 'Assinar e iniciar'
+- extendedWaitUntil:
+    visible: 'Tarefa 1 de 3'
+    timeout: 30000

@@ -62,8 +62,25 @@ Estas regras vêm da avaliação da R1 (Ata 08, 02/10/2026) e valem para todo PR
   pendente: não copie esse padrão.
 - Banco: SQLite via `expo-sqlite`. As migrations ficam em `src/db/schema.ts`, na
   lista `MIGRATIONS`. Nunca edite uma migration já publicada; crie uma nova.
+- Sincronização (#118, migration 15): `profissional`, `paciente` e `avaliacao` não
+  aceitam `DELETE`. Para excluir, use a exclusão lógica (`ativo = 0` com a data em
+  `desativacao` ou `exclusao`). A avaliação finalizada (`concluida`, `interrompida` ou
+  `cancelada`) não muda mais, nem o consentimento, as tarefas, os desenhos e o traçado
+  dela: grave os desenhos antes de mudar o estado para o final. A única exceção é o
+  "Retomar exame" da #25, que volta a interrompida para `em_andamento` só no tablet em
+  que ela parou. A avaliação viaja com o resultado do modelo e o histórico da marcação
+  (#58); depois de finalizada, só a marcação e a exclusão lógica mudam, e as duas viajam
+  como versão nova. O perfil de superusuário (#49) viaja com o profissional, e quem o
+  concedeu vai pelo `uuid`. Ele nunca é retirado na sincronização: se a pessoa é
+  superusuária em um dos tablets, fica nos dois, como a desativação.
 - Os repositórios recebem por injeção a função que abre o banco
   (`createProfessionalRepository(open)`), o que permite testá-los com banco real.
+- **Telas do paciente** (termo de consentimento, instrução, tarefas, tela final, exame
+  interrompido e o que vier no fluxo do teste) pegam cores e
+  tamanho de letra de `useTemaDoPaciente()` (`src/features/avaliacao/tema-do-paciente.ts`),
+  que segue os ajustes do teste da #24 (alto contraste e letras maiores), e passam a escala
+  aos estilos com `ampliarTexto`. Não fixe `Colors.light` nem `CORES_DA_TAREFA` em tela nova
+  do paciente. Os ajustes nunca mudam o quadro, os estímulos nem a imagem gravada.
 
 ## 4. Dados sensíveis (LGPD e protocolo médico)
 

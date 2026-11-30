@@ -1,0 +1,63 @@
+# Abre o app do zero, cadastra o médico e entra.
+# ATENÇÃO: o clearState apaga todos os dados do app no aparelho.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- scrollUntilVisible:
+    element: 'CRIAR CONTA'
+- tapOn: 'CRIAR CONTA'
+
+- tapOn: 'Ana Carolina Souza'
+- inputText: ${output.medico.nome}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "ana\\.souza@unieuro\\.com\\.br"
+- tapOn: "ana\\.souza@unieuro\\.com\\.br"
+- inputText: ${output.medico.email}
+- hideKeyboard
+- scrollUntilVisible:
+    element: '12345/DF'
+- tapOn: '12345/DF'
+- inputText: ${output.medico.crm}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "000\\.000\\.000-00"
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.medico.cpf}
+- hideKeyboard
+# No tablet, "Senha" e "Confirmar senha" ficam lado a lado; no celular, uma embaixo da
+# outra. Com os dois vazios, o Maestro os numera de cima para baixo e da esquerda para a
+# direita. Por isso a confirmação (índice 1) é preenchida primeiro, e vale nos dois.
+- scrollUntilVisible:
+    element: "J. tenho conta\\? ENTRAR"
+- tapOn:
+    text: "\\*{6}"
+    index: 1
+- inputText: ${output.medico.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "J. tenho conta\\? ENTRAR"
+- tapOn:
+    text: "\\*{6}"
+    index: 0
+- inputText: ${output.medico.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "J. tenho conta\\? ENTRAR"
+# O título da tela também é "CRIAR CONTA": o botão é o que está abaixo dos campos.
+- tapOn:
+    text: 'CRIAR CONTA'
+    below: 'CONFIRMAR SENHA'
+
+# O app mostra o aviso e volta sozinho ao login. O cálculo da senha leva dezenas de
+# segundos num aparelho antigo; a espera termina assim que a tela aparece.
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 180000
+
+- runFlow: entrar.yaml

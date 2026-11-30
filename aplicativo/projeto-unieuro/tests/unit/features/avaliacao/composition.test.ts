@@ -1,16 +1,27 @@
 import { attendanceRepository } from '@/db/attendance-repository';
 import { consentRepository } from '@/db/consent-repository';
+import { markingRepository } from '@/db/marking-repository';
+import { professionalRepository } from '@/db/professional-repository';
 import {
   getAttendancePatient,
   getTaskAccess,
+  markExam,
+  professionalCpfRepository,
   registerAttendanceRepository,
   registerConsentDecision,
+  unmarkExam,
 } from '@/features/avaliacao/composition';
 import {
   registrarDecisaoConsentimento,
   verificarAcessoTarefas,
 } from '@/features/avaliacao/consentimento';
+import { desmarcarExame, marcarExame } from '@/features/avaliacao/marcacao';
 
+jest.mock('@/features/avaliacao/marcacao', () => ({
+  ...jest.requireActual('@/features/avaliacao/marcacao'),
+  marcarExame: jest.fn(),
+  desmarcarExame: jest.fn(),
+}));
 jest.mock('@/features/avaliacao/consentimento', () => ({
   registrarDecisaoConsentimento: jest.fn(),
   verificarAcessoTarefas: jest.fn(),
@@ -19,6 +30,10 @@ jest.mock('@/features/avaliacao/consentimento', () => ({
 describe('composição da feature de avaliação', () => {
   it('liga o registro do atendimento ao repositório do banco', () => {
     expect(registerAttendanceRepository).toBe(attendanceRepository);
+  });
+
+  it('liga a confirmação final à leitura protegida do CPF', () => {
+    expect(professionalCpfRepository).toBe(professionalRepository);
   });
 
   it('liga a decisão do consentimento ao repositório do banco', () => {
@@ -49,5 +64,29 @@ describe('composição da feature de avaliação', () => {
     void getAttendancePatient(12);
 
     expect(buscar).toHaveBeenCalledWith(12);
+  });
+
+  it('liga a marcação do exame ao banco e à senha da conta (#58)', () => {
+    const ana = {
+      id: 7,
+      name: 'Ana Carolina Souza',
+      email: 'ana@unieuro.com.br',
+      crmNumber: '12345',
+      crmState: 'DF',
+    };
+
+    void markExam(12, ana, 'ensino', 'senha');
+    void unmarkExam(12, ana, 'senha');
+
+    expect(marcarExame).toHaveBeenCalledWith(
+      { atendimentoId: 12, profissional: ana, tipo: 'ensino', senha: 'senha' },
+      markingRepository,
+      professionalRepository,
+    );
+    expect(desmarcarExame).toHaveBeenCalledWith(
+      { atendimentoId: 12, profissional: ana, senha: 'senha' },
+      markingRepository,
+      professionalRepository,
+    );
   });
 });

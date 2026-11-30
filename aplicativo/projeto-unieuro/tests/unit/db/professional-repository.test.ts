@@ -22,6 +22,9 @@ const row = {
   last_update: '2026-09-26T13:00:00.000Z',
   ativo: 1,
   desativacao: null,
+  perfil: 'medico',
+  superusuario_por: null,
+  senha_provisoria: 0,
 };
 
 const CPF = '11144477735';
@@ -34,9 +37,10 @@ const protector: CpfProtector = {
   decrypt: jest.fn(async () => CPF),
 };
 
-function createDatabase(firstRow: object | null = null) {
+function createDatabase(firstRow: object | null = null, allRows: object[] = []) {
   const database = {
     getFirstAsync: jest.fn(async () => firstRow),
+    getAllAsync: jest.fn(async () => allRows),
     runAsync: jest.fn(async () => ({ lastInsertRowId: 7, changes: 1 })),
   };
   return database as typeof database & SQLiteDatabase;
@@ -109,6 +113,32 @@ describe('cpfExists', () => {
   });
 });
 
+describe('findByCpfAndCrm', () => {
+  it.each([
+    ['ativa', 1, { id: 7, active: true }],
+    ['desativada', 0, { id: 7, active: false }],
+  ])('devolve a conta %s cujo CPF e CRM conferem', async (_case, ativo, expected) => {
+    const database = createDatabase({ id: 7, ativo });
+
+    await expect(createRepository(database).findByCpfAndCrm(CPF, '12345', 'DF')).resolves.toEqual(
+      expected,
+    );
+    expect(database.getFirstAsync).toHaveBeenCalledWith(
+      'SELECT id, ativo FROM profissional WHERE cpf_indice = ? AND crm_numero = ? AND uf_crm = ? LIMIT 1',
+      ['indice-do-cpf', '12345', 'DF'],
+    );
+  });
+
+  it('devolve null quando nenhuma conta confere, sem enviar o CPF ao banco', async () => {
+    const database = createDatabase();
+
+    await expect(
+      createRepository(database).findByCpfAndCrm(CPF, '12345', 'DF'),
+    ).resolves.toBeNull();
+    expect(JSON.stringify(database.getFirstAsync.mock.calls)).not.toContain(CPF);
+  });
+});
+
 describe('getCpf', () => {
   it('decifra o CPF do profissional', async () => {
     const database = createDatabase({ cpf_cifrado: 'cpf-cifrado' });
@@ -143,7 +173,7 @@ describe('insert', () => {
 
     expect(database.runAsync).toHaveBeenCalledWith(
       expect.stringContaining(
-        'INSERT INTO profissional (nome, email, crm_numero, uf_crm, cpf_cifrado, cpf_indice, senha_hash, criacao, last_update)',
+        'INSERT INTO profissional (nome, email, crm_numero, uf_crm, cpf_cifrado, cpf_indice, senha_hash, criacao, last_update, perfil)',
       ),
       [
         'Ana Carolina Souza',
@@ -190,6 +220,9 @@ describe('consultas', () => {
     updatedAt: '2026-09-26T13:00:00.000Z',
     active: true,
     deactivatedAt: null,
+    superuser: false,
+    superuserGrantedBy: null,
+    provisionalPassword: false,
   };
 
   it('não traz o CPF nas leituras comuns', async () => {
@@ -233,6 +266,95 @@ describe('consultas', () => {
     await expect(
       createRepository(createDatabase()).findByEmail('outra@unieuro.com.br'),
     ).resolves.toBeNull();
+  });
+});
+
+describe('listAccounts', () => {
+  // Consulta da área do superusuário devolve sem senha e sem CPF,
+  // com a contagem de exames.
+  const SUPERUSUARIO = 1;
+  const accountRow = {
+    id: 7,
+    nome: 'Ana Carolina Souza',
+    email: 'ana.souza@unieuro.com.br',
+    crm_numero: '12345',
+    uf_crm: 'DF',
+    ativo: 1,
+    perfil: 'medico',
+    exames: 12,
+  };
+
+  it('converte cada linha para a conta que a área do superusuário lista', async () => {
+    const database = createDatabase(null, [accountRow]);
+
+    await expect(createRepository(database).listAccounts(SUPERUSUARIO)).resolves.toEqual([
+      {
+        id: 7,
+        name: 'Ana Carolina Souza',
+        email: 'ana.souza@unieuro.com.br',
+        crmNumber: '12345',
+        crmState: 'DF',
+        active: true,
+        superuser: false,
+        examCount: 12,
+      },
+    ]);
+    expect(database.getAllAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/COUNT\(a\.id\) AS exames[\s\S]+LEFT JOIN avaliacao/),
+      [SUPERUSUARIO],
+    );
+  });
+
+  it('só responde a quem pede sendo superusuário com a conta ativa', async () => {
+    const database = createDatabase();
+
+    await createRepository(database).listAccounts(SUPERUSUARIO);
+
+    expect(database.getAllAsync).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /WHERE EXISTS \(SELECT 1 FROM profissional s\s+WHERE s\.id = \? AND s\.perfil = 'superusuario' AND s\.ativo = 1\)/,
+      ),
+      [SUPERUSUARIO],
+    );
+  });
+
+  it.each([
+    ['ativa', 1, true],
+    ['desativada', 0, false],
+  ])('marca a conta %s', async (_case, ativo, expected) => {
+    const database = createDatabase(null, [{ ...accountRow, ativo }]);
+
+    const [account] = await createRepository(database).listAccounts(SUPERUSUARIO);
+
+    expect(account.active).toBe(expected);
+  });
+
+  it.each([
+    ['médico', 'medico', false],
+    ['superusuário', 'superusuario', true],
+  ])('identifica o perfil de %s', async (_case, perfil, expected) => {
+    const database = createDatabase(null, [{ ...accountRow, perfil }]);
+
+    const [account] = await createRepository(database).listAccounts(SUPERUSUARIO);
+
+    expect(account.superuser).toBe(expected);
+  });
+
+  it('não traz a senha nem o CPF', async () => {
+    jest.mocked(protector.decrypt).mockClear();
+    const database = createDatabase(null, [accountRow]);
+
+    const [account] = await createRepository(database).listAccounts(SUPERUSUARIO);
+
+    expect(account).not.toHaveProperty('passwordHash');
+    expect(account).not.toHaveProperty('cpf');
+    expect(protector.decrypt).not.toHaveBeenCalled();
+  });
+
+  it('devolve uma lista vazia quando não tem contas', async () => {
+    await expect(createRepository(createDatabase()).listAccounts(SUPERUSUARIO)).resolves.toEqual(
+      [],
+    );
   });
 });
 
@@ -280,7 +402,7 @@ describe('manutenção da conta', () => {
     await createRepository(database).updatePasswordHash(7, 'novo-hash', '2026-10-07T12:00:00.000Z');
 
     expect(database.runAsync).toHaveBeenCalledWith(
-      'UPDATE profissional SET senha_hash = ?, last_update = ? WHERE id = ?',
+      'UPDATE profissional SET senha_hash = ?, last_update = ?, senha_provisoria = 0 WHERE id = ?',
       ['novo-hash', '2026-10-07T12:00:00.000Z', 7],
     );
   });
@@ -296,6 +418,61 @@ describe('manutenção da conta', () => {
       ),
       ['2026-10-07T12:00:00.000Z', '2026-10-07T12:00:00.000Z', 7],
     );
+  });
+});
+
+describe('ações do superusuário sobre a conta de um médico', () => {
+  const SUPERUSUARIO = 1;
+  const AGORA = '2026-11-26T12:00:00.000Z';
+  const SO_MEDICO_ATIVO_A_PEDIDO_DO_SUPERUSUARIO =
+    /WHERE id = \? AND ativo = 1 AND perfil = 'medico' AND EXISTS \(SELECT 1 FROM profissional s\s+WHERE s\.id = \? AND s\.perfil = 'superusuario' AND s\.ativo = 1\)/;
+
+  it('desativa só a conta ativa de um médico, a pedido de um superusuário ativo', async () => {
+    const database = createDatabase();
+
+    await expect(createRepository(database).deactivateDoctor(7, SUPERUSUARIO, AGORA)).resolves.toBe(
+      true,
+    );
+    expect(database.runAsync).toHaveBeenCalledWith(
+      expect.stringMatching(SO_MEDICO_ATIVO_A_PEDIDO_DO_SUPERUSUARIO),
+      [AGORA, AGORA, 7, SUPERUSUARIO],
+    );
+    expect(jest.mocked(database.runAsync).mock.calls[0][0]).toMatch(
+      /SET ativo = 0, desativacao = \?, last_update = \?/,
+    );
+  });
+
+  it('avisa quando o banco não desativou nada', async () => {
+    const database = createDatabase();
+    database.runAsync.mockResolvedValueOnce({ lastInsertRowId: 0, changes: 0 });
+
+    await expect(createRepository(database).deactivateDoctor(7, SUPERUSUARIO, AGORA)).resolves.toBe(
+      false,
+    );
+  });
+
+  it('troca a senha só de um médico com a conta ativa, a pedido de um superusuário ativo', async () => {
+    const database = createDatabase();
+
+    await expect(
+      createRepository(database).resetDoctorPassword(7, SUPERUSUARIO, 'novo-hash', AGORA),
+    ).resolves.toBe(true);
+    expect(database.runAsync).toHaveBeenCalledWith(
+      expect.stringMatching(SO_MEDICO_ATIVO_A_PEDIDO_DO_SUPERUSUARIO),
+      ['novo-hash', AGORA, 7, SUPERUSUARIO],
+    );
+    expect(jest.mocked(database.runAsync).mock.calls[0][0]).toMatch(
+      /SET senha_hash = \?, last_update = \?/,
+    );
+  });
+
+  it('avisa quando o banco não trocou a senha', async () => {
+    const database = createDatabase();
+    database.runAsync.mockResolvedValueOnce({ lastInsertRowId: 0, changes: 0 });
+
+    await expect(
+      createRepository(database).resetDoctorPassword(7, SUPERUSUARIO, 'novo-hash', AGORA),
+    ).resolves.toBe(false);
   });
 });
 

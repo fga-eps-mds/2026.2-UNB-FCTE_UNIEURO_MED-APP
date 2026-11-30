@@ -3,7 +3,13 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 import { protectStoredCpfs } from '@/db/cpf-migration';
 import type { CpfProtector } from '@/db/cpf-protection';
-import { closeDatabase, getDatabase, LEGACY_DATABASE_MESSAGE, migrate } from '@/db/database';
+import {
+  closeDatabase,
+  getDatabase,
+  LEGACY_DATABASE_MESSAGE,
+  migrate,
+  withEncryptedExclusiveTransaction,
+} from '@/db/database';
 import { applyDatabaseEncryption } from '@/db/database-encryption';
 import { loadOrCreateDatabaseKey } from '@/db/database-key';
 import { DATABASE_NAME, MIGRATIONS, SCHEMA_VERSION } from '@/db/schema';
@@ -174,7 +180,6 @@ describe('esquema', () => {
   it('chega à versão 6 com as tarefas, o desenho e o traçado da #10', () => {
     const schemaV6 = MIGRATIONS[5];
 
-    expect(SCHEMA_VERSION).toBe(8);
     expect(schemaV6).toContain('CREATE TABLE IF NOT EXISTS tarefa');
     expect(schemaV6).toContain('REFERENCES avaliacao (id)');
     expect(schemaV6).toContain('CREATE TABLE IF NOT EXISTS desenho');
@@ -192,6 +197,62 @@ describe('esquema', () => {
     const schemaV8 = MIGRATIONS[7];
     expect(schemaV8).toContain('ALTER TABLE consentimento ADD COLUMN cpf_responsavel_cifrado');
     expect(schemaV8).not.toMatch(/cpf_responsavel\s+TEXT/);
+  });
+
+  it('chega à versão 9 com o perfil do profissional, médico por padrão (#49)', () => {
+    const schemaV9 = MIGRATIONS[8];
+    expect(schemaV9).toContain("ADD COLUMN perfil TEXT NOT NULL DEFAULT 'medico'");
+    expect(schemaV9).toContain("CHECK (perfil IN ('medico', 'superusuario'))");
+    expect(schemaV9).toContain('ADD COLUMN superusuario_por INTEGER REFERENCES profissional (id)');
+  });
+
+  it('chega à versão 10 com a tarefa, o motivo e a hora da desistência da #25', () => {
+    const schemaV10 = MIGRATIONS[9];
+
+    expect(schemaV10).toContain('ALTER TABLE avaliacao ADD COLUMN tarefa_interrupcao INTEGER');
+    expect(schemaV10).toContain("motivo_interrupcao IN ('cansaco', 'nao_quis_continuar'");
+    expect(schemaV10).toContain('ALTER TABLE avaliacao ADD COLUMN data_hora_interrupcao TEXT');
+  });
+
+  it('chega à versão 11 com a exclusão de exame (#58) e de paciente (#47)', () => {
+    const schemaV11 = MIGRATIONS[10];
+
+    expect(schemaV11).toContain('ALTER TABLE avaliacao ADD COLUMN excluido_em TEXT');
+    expect(schemaV11).toContain('CREATE TABLE IF NOT EXISTS exclusao');
+    expect(schemaV11).toContain('avaliacao_finalizada_sem_exclusao');
+  });
+
+  it('chega à versão 12 com a marcação do exame como teste ou ensino (#58)', () => {
+    const schemaV12 = MIGRATIONS[11];
+
+    expect(schemaV12).toContain("ADD COLUMN marcacao TEXT CHECK (marcacao IN ('teste', 'ensino'))");
+    expect(schemaV12).toContain('CREATE TABLE IF NOT EXISTS marcacao');
+    expect(schemaV12).toContain('marcacao_so_de_quem_aplicou');
+    expect(schemaV12).toContain('avaliacao_marcacao_com_historico');
+    expect(schemaV12).toContain('idx_marcacao_avaliacao');
+  });
+
+  it('chega à versão 13 com o resultado do modelo calculado no tablet (#12)', () => {
+    const schemaV13 = MIGRATIONS[12];
+
+    expect(schemaV13).toContain('CREATE TABLE IF NOT EXISTS resultado_modelo');
+    expect(schemaV13).toContain('resultado_modelo_exame_aguardando');
+    expect(schemaV13).toContain('resultado_modelo_sem_alteracao');
+    expect(schemaV13).toContain('resultado_modelo_sem_remocao');
+  });
+
+  it('a versão 14 guarda a senha provisória do administrador (#122)', () => {
+    expect(MIGRATIONS[13]).toContain(
+      'ALTER TABLE profissional ADD COLUMN senha_provisoria INTEGER NOT NULL DEFAULT 0',
+    );
+  });
+
+  it('chega à versão 15 com a sincronização entre tablets da #118', () => {
+    const schemaV15 = MIGRATIONS[14];
+
+    expect(SCHEMA_VERSION).toBe(15);
+    expect(schemaV15).toContain('CREATE TABLE IF NOT EXISTS dispositivo');
+    expect(schemaV15).toContain('ALTER TABLE paciente ADD COLUMN uuid TEXT');
   });
 });
 
@@ -302,6 +363,95 @@ describe('getDatabase', () => {
     await loadKeyPassedToEncryption();
 
     expect(mockLoadOrCreateDatabaseKey).toHaveBeenCalledWith(undefined, undefined, false);
+  });
+});
+
+describe('withEncryptedExclusiveTransaction', () => {
+  /** A conexão principal (já migrada) e a da transação, nessa ordem. */
+  function openConnections() {
+    const main = createDatabase(SCHEMA_VERSION);
+    const txn = createDatabase(SCHEMA_VERSION);
+    mockOpenDatabaseAsync.mockResolvedValueOnce(main).mockResolvedValueOnce(txn);
+    return { main, txn };
+  }
+
+  const sqlOf = (database: ReturnType<typeof createDatabase>) =>
+    database.execAsync.mock.calls.map((call) => (call as unknown[])[0]);
+
+  it('aplica a chave na conexão da transação antes de qualquer comando', async () => {
+    // O expo-sqlite abre essa conexão sem a chave, e no tablet a sincronização
+    // falhava na primeira leitura (código 330).
+    const { main, txn } = openConnections();
+    const task = jest.fn(async () => undefined);
+
+    await withEncryptedExclusiveTransaction(task);
+
+    expect(mockOpenDatabaseAsync).toHaveBeenLastCalledWith(DATABASE_NAME, {
+      useNewConnection: true,
+    });
+    expect(mockApplyDatabaseEncryption).toHaveBeenLastCalledWith(txn, expect.any(Function));
+    expect(mockApplyDatabaseEncryption.mock.invocationCallOrder[1]).toBeLessThan(
+      txn.execAsync.mock.invocationCallOrder[0],
+    );
+    expect(sqlOf(txn)).toEqual([
+      'PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
+      'BEGIN IMMEDIATE',
+      'COMMIT',
+    ]);
+    expect(task).toHaveBeenCalledWith(txn);
+    expect(txn.closeAsync).toHaveBeenCalledTimes(1);
+    expect(main.closeAsync).not.toHaveBeenCalled();
+  });
+
+  it('não cria outra chave se ela sumir do cofre', async () => {
+    openConnections();
+
+    await withEncryptedExclusiveTransaction(async () => undefined);
+    await mockApplyDatabaseEncryption.mock.calls[1][1]!();
+
+    expect(mockLoadOrCreateDatabaseKey).toHaveBeenLastCalledWith(undefined, undefined, true);
+  });
+
+  it('desfaz a transação e fecha a conexão quando a tarefa falha', async () => {
+    const { txn } = openConnections();
+
+    await expect(
+      withEncryptedExclusiveTransaction(async () => {
+        throw new Error('falha no meio');
+      }),
+    ).rejects.toThrow('falha no meio');
+
+    expect(sqlOf(txn).slice(1)).toEqual(['BEGIN IMMEDIATE', 'ROLLBACK']);
+    expect(txn.closeAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('mantém a falha original se desfazer ou fechar também falhar', async () => {
+    const { txn } = openConnections();
+    txn.execAsync.mockImplementation(async (...args: unknown[]) => {
+      if (args[0] === 'ROLLBACK') throw new Error('falha ao desfazer');
+      return undefined;
+    });
+    txn.closeAsync.mockRejectedValueOnce(new Error('falha ao fechar'));
+
+    await expect(
+      withEncryptedExclusiveTransaction(async () => {
+        throw new Error('falha no meio');
+      }),
+    ).rejects.toThrow('falha no meio');
+  });
+
+  it('não começa a transação quando a chave não pôde ser aplicada', async () => {
+    const { txn } = openConnections();
+    mockApplyDatabaseEncryption
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('cofre indisponível'));
+    const task = jest.fn(async () => undefined);
+
+    await expect(withEncryptedExclusiveTransaction(task)).rejects.toThrow('cofre indisponível');
+
+    expect(txn.execAsync).not.toHaveBeenCalled();
+    expect(task).not.toHaveBeenCalled();
+    expect(txn.closeAsync).toHaveBeenCalledTimes(1);
   });
 });
 

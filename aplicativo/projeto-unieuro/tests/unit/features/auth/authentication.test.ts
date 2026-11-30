@@ -35,7 +35,26 @@ describe('authenticate', () => {
       repository,
     );
 
-    expect(result).toEqual({ success: true, professional: profissional });
+    expect(result).toEqual({
+      success: true,
+      professional: { ...profissional, superuser: false },
+      mustChangePassword: false,
+    });
+  });
+
+  it('pede a troca da senha quando a conta tem a senha provisória do administrador (#122)', async () => {
+    const repository = {
+      findByEmail: jest.fn(async () => ({
+        ...profissional,
+        passwordHash: 'hash-real',
+        active: true,
+        provisionalPassword: true,
+      })),
+    } satisfies CredentialsRepository;
+
+    await expect(
+      authenticate({ email: 'ana@unieuro.com.br', password: 'senhaForte123' }, repository),
+    ).resolves.toMatchObject({ success: true, mustChangePassword: true });
   });
 
   it('normaliza o e-mail antes de consultar o repositório', async () => {

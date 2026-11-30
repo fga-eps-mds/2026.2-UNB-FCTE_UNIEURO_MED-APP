@@ -1,0 +1,25 @@
+# Desistência na tarefa 2 e retomada do mesmo exame (#25, #145).
+# ATENÇÃO: apaga todos os dados do app no aparelho.
+appId: com.hgaldino05.projetounieuro
+name: Desistência e retomada
+---
+- runFlow: subflows/cadastro-e-login.yaml
+- runFlow: subflows/novo-exame.yaml
+- runFlow: subflows/termo.yaml
+- runFlow:
+    file: subflows/desenhar-tarefa.yaml
+    env:
+      TAREFA: '1'
+
+- runFlow: subflows/desistir-e-retomar.yaml
+
+- runFlow:
+    file: subflows/desenhar-tarefa.yaml
+    env:
+      TAREFA: '2'
+- runFlow:
+    file: subflows/desenhar-tarefa.yaml
+    env:
+      TAREFA: '3'
+- runFlow: subflows/sair-da-tela-final.yaml
+- runFlow: subflows/conferir-exame-concluido.yaml

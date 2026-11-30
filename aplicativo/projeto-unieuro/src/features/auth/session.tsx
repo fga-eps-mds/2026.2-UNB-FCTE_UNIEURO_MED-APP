@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
  * Profissional autenticado, como as telas o enxergam.
  *
  * Guarda só o que as telas mostram ou usam para filtrar dados: id, nome,
- * e-mail e CRM. O CPF e o hash da senha ficam fora, para não circularem pela
+ * e-mail, CRM e se a conta é de superusuário (#49). O CPF e o hash da senha ficam fora, para não circularem pela
  * interface. A sessão vive apenas na memória: ao fechar o aplicativo, o
  * profissional entra de novo.
  */
@@ -14,11 +14,29 @@ export type SessionProfessional = {
   email: string;
   crmNumber: string;
   crmState: string;
+  /**
+   * Responsável pela pesquisa: vê os atendimentos de todos os profissionais.
+   * Ausente vale como médico comum, que vê só os próprios.
+   */
+  superuser?: boolean;
+};
+
+type SignInOptions = {
+  /** Entrou com a senha provisória do administrador (#122) e ainda precisa trocá-la. */
+  mustChangePassword?: boolean;
 };
 
 type SessionContextValue = {
+  /**
+   * Quem está autenticado. Enquanto a senha provisória não é trocada, é `null`: para as telas do
+   * aplicativo, ninguém entrou, e elas voltam ao login por qualquer caminho, até por um link.
+   */
   professional: SessionProfessional | null;
-  signIn: (professional: SessionProfessional) => void;
+  /** Quem entrou com a senha provisória e ainda não criou a dele. Só a tela da troca usa. */
+  pendingPasswordChange: SessionProfessional | null;
+  signIn: (professional: SessionProfessional, options?: SignInOptions) => void;
+  /** Depois da troca da senha provisória, libera a sessão para as outras telas. */
+  completePasswordChange: () => void;
   signOut: () => void;
 };
 
@@ -28,20 +46,35 @@ type SessionProviderProps = {
   children: ReactNode;
   /** Profissional já autenticado ao montar. Serve aos testes das telas. */
   initialProfessional?: SessionProfessional | null;
+  /** Com `initialProfessional`, monta com a troca da senha provisória pendente. Para os testes. */
+  initialMustChangePassword?: boolean;
 };
 
-export function SessionProvider({ children, initialProfessional = null }: SessionProviderProps) {
-  const [professional, setProfessional] = useState<SessionProfessional | null>(
-    initialProfessional && toSessionProfessional(initialProfessional),
-  );
+type SessionState = { professional: SessionProfessional | null; mustChangePassword: boolean };
+
+export function SessionProvider({
+  children,
+  initialProfessional = null,
+  initialMustChangePassword = false,
+}: SessionProviderProps) {
+  const [state, setState] = useState<SessionState>({
+    professional: initialProfessional && toSessionProfessional(initialProfessional),
+    mustChangePassword: initialProfessional !== null && initialMustChangePassword,
+  });
 
   const value = useMemo<SessionContextValue>(
     () => ({
-      professional,
-      signIn: (next) => setProfessional(toSessionProfessional(next)),
-      signOut: () => setProfessional(null),
+      professional: state.mustChangePassword ? null : state.professional,
+      pendingPasswordChange: state.mustChangePassword ? state.professional : null,
+      signIn: (next, options) =>
+        setState({
+          professional: toSessionProfessional(next),
+          mustChangePassword: options?.mustChangePassword === true,
+        }),
+      completePasswordChange: () => setState((atual) => ({ ...atual, mustChangePassword: false })),
+      signOut: () => setState({ professional: null, mustChangePassword: false }),
     }),
-    [professional],
+    [state],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
@@ -66,6 +99,7 @@ export function toSessionProfessional(source: SessionProfessional): SessionProfe
     email: source.email,
     crmNumber: source.crmNumber,
     crmState: source.crmState,
+    superuser: source.superuser === true,
   };
 }
 

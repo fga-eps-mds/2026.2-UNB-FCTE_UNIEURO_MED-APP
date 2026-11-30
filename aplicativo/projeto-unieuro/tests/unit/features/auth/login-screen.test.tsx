@@ -1,4 +1,10 @@
-import { fireEvent, render as renderBase, screen, userEvent } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render as renderBase,
+  screen,
+  userEvent,
+  waitFor,
+} from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -78,13 +84,13 @@ describe('LoginScreen', () => {
     expect(useRouter().push).not.toHaveBeenCalled();
   });
 
-  it('avisa que a recuperação de senha ainda não está conectada', async () => {
+  it('abre a recuperação de senha', async () => {
     const user = userEvent.setup();
     render(<LoginScreen />);
 
     await user.press(screen.getByRole('button', { name: 'ESQUECI MINHA SENHA' }));
 
-    expect(screen.getByText('A recuperação de senha ainda não está disponível.')).toBeOnTheScreen();
+    expect(useRouter().push).toHaveBeenCalledWith('/recover-password');
   });
 
   describe('medição da área disponível', () => {
@@ -323,5 +329,125 @@ describe('LoginScreen', () => {
       expect(screen.getByText('Preencha a senha.')).toBeOnTheScreen();
       expect(mockRepository.findByEmail).not.toHaveBeenCalled();
     });
+  });
+});
+
+// Primeiro superusuário do tablet (#122): a configuração do administrador e o primeiro acesso.
+describe('LoginScreen: administrador do tablet', () => {
+  const conta = (extra: object = {}) => ({
+    id: 3,
+    name: 'Coordenador da Pesquisa',
+    email: 'coordenacao@unieuro.com.br',
+    crmNumber: '12771',
+    crmState: 'DF',
+    passwordHash: 'hash_valido',
+    active: true,
+    superuser: true,
+    ...extra,
+  });
+
+  beforeEach(() => {
+    jest.mocked(useRouter().replace).mockClear();
+    jest.mocked(useRouter().push).mockClear();
+  });
+
+  it('oferece configurar o administrador enquanto o tablet não tem superusuário', async () => {
+    const repository = { findByEmail: jest.fn(), hasSuperuser: jest.fn(async () => false) };
+    render(<LoginScreen repository={repository} />);
+
+    const configurar = await screen.findByRole('button', { name: 'CONFIGURAR ADMINISTRADOR' });
+    await userEvent.setup().press(configurar);
+
+    expect(useRouter().push).toHaveBeenCalledWith('/configurar-administrador');
+  });
+
+  it('não oferece a configuração num tablet que já tem superusuário', async () => {
+    const repository = { findByEmail: jest.fn(), hasSuperuser: jest.fn(async () => true) };
+    render(<LoginScreen repository={repository} />);
+
+    await waitFor(() => expect(repository.hasSuperuser).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'CONFIGURAR ADMINISTRADOR' })).toBeNull();
+  });
+
+  it('não oferece a configuração se a checagem do banco falhar', async () => {
+    const repository = {
+      findByEmail: jest.fn(),
+      hasSuperuser: jest.fn().mockRejectedValue(new Error('ocupado')),
+    };
+    render(<LoginScreen repository={repository} />);
+
+    await waitFor(() => expect(repository.hasSuperuser).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'CONFIGURAR ADMINISTRADOR' })).toBeNull();
+  });
+
+  it('com a senha provisória, leva à troca da senha em vez da tela inicial', async () => {
+    const repository = {
+      findByEmail: jest.fn().mockResolvedValue(conta({ provisionalPassword: true })),
+      hasSuperuser: jest.fn(async () => true),
+    };
+    const user = userEvent.setup();
+    render(<LoginScreen repository={repository} />);
+
+    await user.type(screen.getByLabelText('E-MAIL'), 'coordenacao@unieuro.com.br');
+    await user.type(screen.getByLabelText('SENHA'), 'Provisoria7');
+    await user.press(screen.getByRole('button', { name: 'ENTRAR' }));
+
+    expect(useRouter().replace).toHaveBeenCalledWith('/trocar-senha');
+    expect(useRouter().replace).not.toHaveBeenCalledWith('/menu');
+  });
+
+  it('com a senha provisória, as outras telas não enxergam a sessão, nem chegando por um link', async () => {
+    // O que a tela inicial e as demais leem da sessão: sem profissional, voltam ao login.
+    function OutraTela() {
+      const { professional, pendingPasswordChange } = useSession();
+      return (
+        <Text>
+          {professional ? 'liberada' : 'sem sessão'}
+          {pendingPasswordChange ? ' · troca pendente' : ''}
+        </Text>
+      );
+    }
+    const repository = {
+      findByEmail: jest.fn().mockResolvedValue(conta({ provisionalPassword: true })),
+      hasSuperuser: jest.fn(async () => true),
+    };
+    const user = userEvent.setup();
+    render(
+      <>
+        <LoginScreen repository={repository} />
+        <OutraTela />
+      </>,
+    );
+
+    await user.type(screen.getByLabelText('E-MAIL'), 'coordenacao@unieuro.com.br');
+    await user.type(screen.getByLabelText('SENHA'), 'Provisoria7');
+    await user.press(screen.getByRole('button', { name: 'ENTRAR' }));
+
+    expect(screen.getByText('sem sessão · troca pendente')).toBeOnTheScreen();
+  });
+
+  it('sem a senha provisória, a sessão vale para todas as telas', async () => {
+    function OutraTela() {
+      const { professional } = useSession();
+      return <Text>{professional ? 'liberada' : 'sem sessão'}</Text>;
+    }
+    const repository = {
+      findByEmail: jest.fn().mockResolvedValue(conta({ provisionalPassword: false })),
+      hasSuperuser: jest.fn(async () => true),
+    };
+    const user = userEvent.setup();
+    render(
+      <>
+        <LoginScreen repository={repository} />
+        <OutraTela />
+      </>,
+    );
+
+    await user.type(screen.getByLabelText('E-MAIL'), 'coordenacao@unieuro.com.br');
+    await user.type(screen.getByLabelText('SENHA'), 'senha-do-coordenador');
+    await user.press(screen.getByRole('button', { name: 'ENTRAR' }));
+
+    expect(screen.getByText('liberada')).toBeOnTheScreen();
+    expect(useRouter().replace).toHaveBeenCalledWith('/menu');
   });
 });
