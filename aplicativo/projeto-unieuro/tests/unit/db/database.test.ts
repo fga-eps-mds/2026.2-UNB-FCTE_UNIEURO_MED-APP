@@ -229,11 +229,17 @@ describe('esquema', () => {
   it('chega à versão 13 com o resultado do modelo calculado no tablet (#12)', () => {
     const schemaV13 = MIGRATIONS[12];
 
-    expect(SCHEMA_VERSION).toBe(13);
     expect(schemaV13).toContain('CREATE TABLE IF NOT EXISTS resultado_modelo');
     expect(schemaV13).toContain('resultado_modelo_exame_aguardando');
     expect(schemaV13).toContain('resultado_modelo_sem_alteracao');
     expect(schemaV13).toContain('resultado_modelo_sem_remocao');
+  });
+
+  it('chega à versão 14 com a senha provisória do administrador (#122)', () => {
+    expect(SCHEMA_VERSION).toBe(14);
+    expect(MIGRATIONS[13]).toContain(
+      'ALTER TABLE profissional ADD COLUMN senha_provisoria INTEGER NOT NULL DEFAULT 0',
+    );
   });
 });
 

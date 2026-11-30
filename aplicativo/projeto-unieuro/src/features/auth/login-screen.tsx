@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { createLoginStyles, getLoginLayout } from '@/features/auth/login.styles';
 import { useTheme } from '@/hooks/use-theme';
 import { FeedbackMessage } from '@/features/auth/feedback-message';
@@ -45,6 +45,24 @@ export default function LoginScreen({ repository }: LoginScreenProps) {
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'info'; message: string } | null>(
     null,
   );
+  // Tablet sem superusuário: o login oferece configurar o administrador (#122). A checagem se
+  // repete a cada volta ao login, para a ação sumir depois da configuração.
+  const [semAdministrador, setSemAdministrador] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let ativa = true;
+      repository?.hasSuperuser?.().then(
+        (temSuperusuario) => {
+          if (ativa) setSemAdministrador(!temSuperusuario);
+        },
+        () => undefined,
+      );
+      return () => {
+        ativa = false;
+      };
+    }, [repository]),
+  );
 
   async function handleLogin() {
     if (loading) return;
@@ -78,9 +96,10 @@ export default function LoginScreen({ repository }: LoginScreenProps) {
       }
 
       // Autenticação bem-sucedida: guarda o profissional na sessão e abre a
-      // tela inicial, que mostra o nome dele e os pacientes que ele atendeu.
+      // tela inicial, que mostra o nome dele e os pacientes que ele atendeu. Com a
+      // senha provisória do administrador, antes ele cria a senha dele (#122).
       signIn(result.professional);
-      router.replace('/menu');
+      router.replace(result.mustChangePassword ? '/trocar-senha' : '/menu');
     } catch {
       setFeedback({ kind: 'error', message: 'Não foi possível entrar. Tente novamente.' });
     } finally {
@@ -232,6 +251,14 @@ export default function LoginScreen({ repository }: LoginScreenProps) {
                   style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
                   <Text style={styles.actionText}>CRIAR CONTA</Text>
                 </Pressable>
+                {semAdministrador && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push('/configurar-administrador')}
+                    style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+                    <Text style={styles.actionText}>CONFIGURAR ADMINISTRADOR</Text>
+                  </Pressable>
+                )}
               </View>
             </View>
 

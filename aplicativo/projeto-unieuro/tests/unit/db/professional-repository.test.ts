@@ -24,6 +24,7 @@ const row = {
   desativacao: null,
   perfil: 'medico',
   superusuario_por: null,
+  senha_provisoria: 0,
 };
 
 const CPF = '11144477735';
@@ -221,6 +222,7 @@ describe('consultas', () => {
     deactivatedAt: null,
     superuser: false,
     superuserGrantedBy: null,
+    provisionalPassword: false,
   };
 
   it('não traz o CPF nas leituras comuns', async () => {
@@ -400,7 +402,7 @@ describe('manutenção da conta', () => {
     await createRepository(database).updatePasswordHash(7, 'novo-hash', '2026-10-07T12:00:00.000Z');
 
     expect(database.runAsync).toHaveBeenCalledWith(
-      'UPDATE profissional SET senha_hash = ?, last_update = ? WHERE id = ?',
+      'UPDATE profissional SET senha_hash = ?, last_update = ?, senha_provisoria = 0 WHERE id = ?',
       ['novo-hash', '2026-10-07T12:00:00.000Z', 7],
     );
   });

@@ -140,6 +140,24 @@ export async function changePassword(
   return { success: true };
 }
 
+export const SAME_AS_PROVISIONAL_MESSAGE = 'Crie uma senha diferente da senha provisória.';
+
+/**
+ * Troca da senha provisória do administrador no primeiro acesso (#122). Segue as regras da troca
+ * comum, com a senha provisória no lugar da atual, e não aceita repetir a provisória.
+ */
+export async function changeProvisionalPassword(
+  id: number,
+  input: PasswordChangeInput,
+  repository: AccountRepository,
+  now: Date = new Date(),
+): Promise<PasswordChangeResult> {
+  if (input.currentPassword && input.newPassword === input.currentPassword) {
+    return { success: false, errors: { newPassword: SAME_AS_PROVISIONAL_MESSAGE } };
+  }
+  return changePassword(id, input, repository, now);
+}
+
 export type DeactivationResult = { success: true } | { success: false; message: string };
 
 export async function deactivateAccount(

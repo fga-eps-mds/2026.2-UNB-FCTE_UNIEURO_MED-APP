@@ -469,6 +469,17 @@ END;
 `;
 
 /**
+ * Versão 14 (APP #122): a senha provisória do administrador. O primeiro superusuário do tablet
+ * nasce na configuração, com uma senha aleatória que a equipe entrega a ele (Ata 14, 23/11). Enquanto
+ * a marca vale, o login leva a pessoa a trocar a senha antes de entrar. Qualquer troca de senha a
+ * desfaz. As contas que já existem ficam com 0.
+ */
+const SCHEMA_V14 = `
+ALTER TABLE profissional ADD COLUMN senha_provisoria INTEGER NOT NULL DEFAULT 0
+    CHECK (senha_provisoria IN (0, 1));
+`;
+
+/**
  * Um passo é um script SQL ou, quando a mudança precisa de cálculo (como cifrar
  * dados já gravados), uma função que recebe o banco e o protetor de CPF.
  */
@@ -486,7 +497,8 @@ export type MigrationStep =
  * (perfil do profissional), a posição 9 à versão 10 (desistência do exame), a
  * posição 10 à versão 11 (exclusão de exame e de paciente), a posição 11 à
  * versão 12 (marcação do exame como teste ou ensino), a posição 12 à versão 13
- * (resultado do modelo), e assim por diante.
+ * (resultado do modelo), a posição 13 à versão 14 (senha provisória do
+ * administrador), e assim por diante.
  * Para mudar o esquema,
  * acrescente um passo no fim; não altere os que já existem, porque os tablets com
  * o banco criado não os executam de novo.
@@ -505,6 +517,7 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   SCHEMA_V11,
   SCHEMA_V12,
   SCHEMA_V13,
+  SCHEMA_V14,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
