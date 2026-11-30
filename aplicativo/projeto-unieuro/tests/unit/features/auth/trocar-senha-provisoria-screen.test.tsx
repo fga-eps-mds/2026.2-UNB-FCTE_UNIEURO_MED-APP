@@ -42,18 +42,23 @@ afterEach(async () => {
   await tablet.fechar();
 });
 
+// O que as outras telas do aplicativo enxergam da sessão.
 function QuemEstaNaSessao() {
-  const { professional } = useSession();
-  return <Text>{professional ? `na sessão: ${professional.email}` : 'sem sessão'}</Text>;
+  const { professional, pendingPasswordChange } = useSession();
+  if (professional) return <Text>{`na sessão: ${professional.email}`}</Text>;
+  if (pendingPasswordChange) return <Text>{`troca pendente: ${pendingPasswordChange.email}`}</Text>;
+  return <Text>sem sessão</Text>;
 }
 
+// Como o login deixa a sessão de quem entrou com a senha provisória: com a troca pendente.
 function abrir(
   profissional: SessionProfessional | null = administrador,
   repository: AccountRepository = tablet.repository,
   extra?: ReactNode,
+  trocaPendente = true,
 ) {
   render(
-    <SessionProvider initialProfessional={profissional}>
+    <SessionProvider initialProfessional={profissional} initialMustChangePassword={trocaPendente}>
       <TrocarSenhaProvisoriaScreen repository={repository} />
       {extra}
     </SessionProvider>,
@@ -78,12 +83,20 @@ describe('Cenário: primeiro acesso com a senha provisória', () => {
     expect(screen.getByText('Administrador')).toBeOnTheScreen();
   });
 
-  it('troca a senha e abre a tela inicial', async () => {
-    abrir();
+  it('antes da troca, as outras telas não enxergam ninguém na sessão', () => {
+    abrir(administrador, tablet.repository, <QuemEstaNaSessao />);
+
+    expect(screen.getByText(`troca pendente: ${EMAIL}`)).toBeOnTheScreen();
+    expect(screen.queryByText(`na sessão: ${EMAIL}`)).toBeNull();
+  });
+
+  it('troca a senha, libera a sessão e abre a tela inicial', async () => {
+    abrir(administrador, tablet.repository, <QuemEstaNaSessao />);
     preencher();
 
     await salvar();
 
+    expect(await screen.findByText(`na sessão: ${EMAIL}`)).toBeOnTheScreen();
     expect(useRouter().replace).toHaveBeenCalledWith('/menu');
     await expect(
       authenticate({ email: EMAIL, password: SENHA_NOVA }, tablet.repository),
@@ -100,14 +113,15 @@ describe('Cenário: primeiro acesso com a senha provisória', () => {
     expect(useRouter().replace).not.toHaveBeenCalled();
   });
 
-  it('avisa quando a senha provisória não confere', async () => {
-    abrir();
+  it('avisa quando a senha provisória não confere, e a sessão continua pendente', async () => {
+    abrir(administrador, tablet.repository, <QuemEstaNaSessao />);
     preencher('outra-senha');
 
     await salvar();
 
     expect(await screen.findByText(WRONG_PASSWORD_MESSAGE)).toBeOnTheScreen();
     expect(useRouter().replace).not.toHaveBeenCalled();
+    expect(screen.getByText(`troca pendente: ${EMAIL}`)).toBeOnTheScreen();
   });
 
   it('avisa quando a confirmação não confere, e o erro some ao corrigir', async () => {
@@ -145,6 +159,13 @@ describe('Cenário: primeiro acesso com a senha provisória', () => {
 
   it('sem sessão, volta ao login', () => {
     abrir(null);
+
+    expect(screen.queryByRole('header', { name: 'Crie a sua senha' })).toBeNull();
+    expect(useRouter().replace).toHaveBeenCalledWith('/');
+  });
+
+  it('com a sessão já liberada, sem troca pendente, também não abre', () => {
+    abrir(administrador, tablet.repository, undefined, false);
 
     expect(screen.queryByRole('header', { name: 'Crie a sua senha' })).toBeNull();
     expect(useRouter().replace).toHaveBeenCalledWith('/');

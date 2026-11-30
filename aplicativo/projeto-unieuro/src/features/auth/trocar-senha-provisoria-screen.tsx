@@ -33,13 +33,14 @@ type TrocarSenhaProvisoriaScreenProps = { repository: AccountRepository };
 
 /**
  * Primeiro acesso do administrador (#122): ele entrou com a senha provisória da configuração do
- * tablet e precisa criar a senha dele antes de chegar à tela inicial. Sem sessão, volta ao login.
+ * tablet e precisa criar a senha dele antes de chegar à tela inicial. Até lá, a sessão só vale
+ * aqui: para as outras telas, ninguém entrou. Sem a troca pendente, volta ao login.
  */
 export default function TrocarSenhaProvisoriaScreen({
   repository,
 }: TrocarSenhaProvisoriaScreenProps) {
   const router = useRouter();
-  const { professional, signOut } = useSession();
+  const { pendingPasswordChange: professional, completePasswordChange, signOut } = useSession();
   const theme = useTheme();
   const styles = useMemo(() => createSettingsStyles(theme), [theme]);
   const form = useMemo(() => createAccountFormStyles(theme), [theme]);
@@ -70,6 +71,8 @@ export default function TrocarSenhaProvisoriaScreen({
         setErros(resultado.errors);
         return;
       }
+      // Só agora a sessão vale para o resto do aplicativo.
+      completePasswordChange();
       router.replace('/menu');
     } catch {
       setFalha(FALHA_AO_TROCAR);

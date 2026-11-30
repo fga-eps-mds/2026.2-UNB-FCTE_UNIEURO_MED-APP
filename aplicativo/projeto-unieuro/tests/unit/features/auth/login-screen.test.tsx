@@ -395,4 +395,59 @@ describe('LoginScreen: administrador do tablet', () => {
     expect(useRouter().replace).toHaveBeenCalledWith('/trocar-senha');
     expect(useRouter().replace).not.toHaveBeenCalledWith('/menu');
   });
+
+  it('com a senha provisória, as outras telas não enxergam a sessão, nem chegando por um link', async () => {
+    // O que a tela inicial e as demais leem da sessão: sem profissional, voltam ao login.
+    function OutraTela() {
+      const { professional, pendingPasswordChange } = useSession();
+      return (
+        <Text>
+          {professional ? 'liberada' : 'sem sessão'}
+          {pendingPasswordChange ? ' · troca pendente' : ''}
+        </Text>
+      );
+    }
+    const repository = {
+      findByEmail: jest.fn().mockResolvedValue(conta({ provisionalPassword: true })),
+      hasSuperuser: jest.fn(async () => true),
+    };
+    const user = userEvent.setup();
+    render(
+      <>
+        <LoginScreen repository={repository} />
+        <OutraTela />
+      </>,
+    );
+
+    await user.type(screen.getByLabelText('E-MAIL'), 'coordenacao@unieuro.com.br');
+    await user.type(screen.getByLabelText('SENHA'), 'Provisoria7');
+    await user.press(screen.getByRole('button', { name: 'ENTRAR' }));
+
+    expect(screen.getByText('sem sessão · troca pendente')).toBeOnTheScreen();
+  });
+
+  it('sem a senha provisória, a sessão vale para todas as telas', async () => {
+    function OutraTela() {
+      const { professional } = useSession();
+      return <Text>{professional ? 'liberada' : 'sem sessão'}</Text>;
+    }
+    const repository = {
+      findByEmail: jest.fn().mockResolvedValue(conta({ provisionalPassword: false })),
+      hasSuperuser: jest.fn(async () => true),
+    };
+    const user = userEvent.setup();
+    render(
+      <>
+        <LoginScreen repository={repository} />
+        <OutraTela />
+      </>,
+    );
+
+    await user.type(screen.getByLabelText('E-MAIL'), 'coordenacao@unieuro.com.br');
+    await user.type(screen.getByLabelText('SENHA'), 'senha-do-coordenador');
+    await user.press(screen.getByRole('button', { name: 'ENTRAR' }));
+
+    expect(screen.getByText('liberada')).toBeOnTheScreen();
+    expect(useRouter().replace).toHaveBeenCalledWith('/menu');
+  });
 });

@@ -98,7 +98,8 @@ export default function LoginScreen({ repository }: LoginScreenProps) {
       // Autenticação bem-sucedida: guarda o profissional na sessão e abre a
       // tela inicial, que mostra o nome dele e os pacientes que ele atendeu. Com a
       // senha provisória do administrador, antes ele cria a senha dele (#122).
-      signIn(result.professional);
+      // Com a senha provisória, a sessão só vale para a tela da troca até ela ser feita.
+      signIn(result.professional, { mustChangePassword: result.mustChangePassword });
       router.replace(result.mustChangePassword ? '/trocar-senha' : '/menu');
     } catch {
       setFeedback({ kind: 'error', message: 'Não foi possível entrar. Tente novamente.' });
