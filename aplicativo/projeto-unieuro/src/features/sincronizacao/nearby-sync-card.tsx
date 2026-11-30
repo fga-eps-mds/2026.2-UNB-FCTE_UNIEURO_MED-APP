@@ -206,7 +206,9 @@ function NearbySession({
           <Text accessibilityLiveRegion="polite" style={styles.text}>
             Sincronizando com o {state.peerName}... Mantenha os dois tablets perto.
           </Text>
-          {describeProgress(state) && <Text style={styles.hint}>{describeProgress(state)}</Text>}
+          {describeProgress(state) !== '' && (
+            <Text style={styles.hint}>{describeProgress(state)}</Text>
+          )}
         </>
       )}
 
