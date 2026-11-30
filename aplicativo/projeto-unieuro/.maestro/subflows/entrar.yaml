@@ -1,0 +1,23 @@
+# Entra com o médico já cadastrado. Não apaga dados: serve para retomar um teste.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
+- tapOn: "nome@instituicao\\.br"
+- inputText: ${output.medico.email}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "\\*{6}"
+- tapOn: "\\*{6}"
+- inputText: ${output.medico.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'ENTRAR'
+- tapOn: 'ENTRAR'
+- runFlow: recusar-salvar-senha.yaml
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 180000

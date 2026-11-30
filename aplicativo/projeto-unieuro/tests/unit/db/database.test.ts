@@ -241,12 +241,18 @@ describe('esquema', () => {
     expect(schemaV13).toContain('resultado_modelo_sem_remocao');
   });
 
-  it('chega à versão 14 com a sincronização entre tablets da #118', () => {
-    const schemaV14 = MIGRATIONS[13];
+  it('a versão 14 guarda a senha provisória do administrador (#122)', () => {
+    expect(MIGRATIONS[13]).toContain(
+      'ALTER TABLE profissional ADD COLUMN senha_provisoria INTEGER NOT NULL DEFAULT 0',
+    );
+  });
 
-    expect(SCHEMA_VERSION).toBe(14);
-    expect(schemaV14).toContain('CREATE TABLE IF NOT EXISTS dispositivo');
-    expect(schemaV14).toContain('ALTER TABLE paciente ADD COLUMN uuid TEXT');
+  it('chega à versão 15 com a sincronização entre tablets da #118', () => {
+    const schemaV15 = MIGRATIONS[14];
+
+    expect(SCHEMA_VERSION).toBe(15);
+    expect(schemaV15).toContain('CREATE TABLE IF NOT EXISTS dispositivo');
+    expect(schemaV15).toContain('ALTER TABLE paciente ADD COLUMN uuid TEXT');
   });
 });
 

@@ -7,7 +7,7 @@ import { migrate } from '@/db/database';
 import { formatHlc, parseHlc } from '@/db/hlc';
 import { createProfessionalRepository } from '@/db/professional-repository';
 import { MIGRATIONS, SCHEMA_VERSION } from '@/db/schema';
-import { SCHEMA_V14 } from '@/db/sync-migration';
+import { SCHEMA_V15 } from '@/db/sync-migration';
 
 import { createTempDatabase, type TempDatabase } from '../../test-support/real-sqlite';
 import { webCryptoAesGcm } from '../../test-support/web-crypto-aes-gcm';
@@ -77,10 +77,10 @@ const stampOf = (table: string, where = '1 = 1', params: (string | number)[] = [
     origem_seq: number;
   }>(`SELECT uuid, versao_hlc, origem_id, origem_seq FROM ${table} WHERE ${where}`, params);
 
-describe('versão 14', () => {
+describe('versão 15', () => {
   it('é o último passo da lista e cria as tabelas de controle', async () => {
-    expect(MIGRATIONS[13]).toBe(SCHEMA_V14);
-    expect(SCHEMA_VERSION).toBe(14);
+    expect(MIGRATIONS[14]).toBe(SCHEMA_V15);
+    expect(SCHEMA_VERSION).toBe(15);
     const tables = await database.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );

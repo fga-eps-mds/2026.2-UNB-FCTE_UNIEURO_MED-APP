@@ -1,0 +1,11 @@
+# Da tela do paciente de volta à lista, para começar outro exame sem recadastrar.
+appId: com.hgaldino05.projetounieuro
+---
+- runFlow:
+    when:
+      visible: 'Voltar para a lista de pacientes'
+    commands:
+      - tapOn: 'Voltar para a lista de pacientes'
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 15000

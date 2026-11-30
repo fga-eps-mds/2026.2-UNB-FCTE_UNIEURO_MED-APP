@@ -166,7 +166,7 @@ describe('exportar XML de um exame solo na tela de resultado (#22)', () => {
   describe('resultado do modelo no XML do exame (#12)', () => {
     async function exportarExamePontuado(opcoes: { termoRecusadoDepois?: boolean } = {}) {
       // O fluxo real nunca pontua exame sem aceite; aqui o termo muda antes do escore entrar,
-      // para provar que o arquivo confere o aceite na hora de exportar. A versão 14 (#118) não
+      // para provar que o arquivo confere o aceite na hora de exportar. A versão 15 (#118) não
       // deixa mudar o termo do exame já concluído, então ele muda enquanto o exame espera o
       // modelo, e o escore é gravado depois.
       const exameId = await gravarExamePontuado(tablet, {

@@ -1,5 +1,5 @@
 /**
- * Versão 14: sincronização entre tablets. O `id` continua sendo a chave local e o
+ * Versão 15: sincronização entre tablets. O `id` continua sendo a chave local e o
  * `uuid` identifica o registro entre tablets.
  *
  * - `dispositivo`: este tablet (`local = 1`) e os que já mandaram dados.
@@ -222,7 +222,7 @@ const MAX_PROFESSIONAL = '(SELECT coalesce(max(id), 0) FROM profissional)';
 const MAX_PATIENT = '(SELECT coalesce(max(id), 0) FROM paciente)';
 const MAX_ATTENDANCE = '(SELECT coalesce(max(id), 0) FROM avaliacao)';
 
-export const SCHEMA_V14 = `
+export const SCHEMA_V15 = `
 CREATE TABLE IF NOT EXISTS dispositivo (
     id TEXT PRIMARY KEY,
     apelido TEXT,
