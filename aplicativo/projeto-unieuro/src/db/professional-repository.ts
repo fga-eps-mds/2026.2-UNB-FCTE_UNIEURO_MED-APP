@@ -34,6 +34,11 @@ export type Professional = {
    * administrador inicial do tablet; num médico, é sempre `null`.
    */
   superuserGrantedBy: number | null;
+  /**
+   * Senha provisória (#122): o administrador nasce com uma senha gerada na configuração do tablet e
+   * precisa trocá-la antes de entrar.
+   */
+  provisionalPassword: boolean;
 };
 
 export type ProfessionalProfile = {
@@ -56,6 +61,7 @@ type ProfessionalRow = {
   desativacao: string | null;
   perfil: string;
   superusuario_por: number | null;
+  senha_provisoria: number;
 };
 
 /** Conta como a área do superusuário lista. Não traz a senha nem o CPF. */
@@ -82,7 +88,7 @@ type ProfessionalAccountRow = {
 };
 
 const SELECT_PROFESSIONAL =
-  'SELECT id, nome, email, crm_numero, uf_crm, senha_hash, criacao, last_update, ativo, desativacao, perfil, superusuario_por FROM profissional';
+  'SELECT id, nome, email, crm_numero, uf_crm, senha_hash, criacao, last_update, ativo, desativacao, perfil, superusuario_por, senha_provisoria FROM profissional';
 
 const INSERT_COLUMNS =
   'nome, email, crm_numero, uf_crm, cpf_cifrado, cpf_indice, senha_hash, criacao, last_update, perfil';
@@ -98,6 +104,13 @@ const INSERT_SUPERUSER = `INSERT INTO profissional (${INSERT_COLUMNS}, superusua
     THEN NOT EXISTS (SELECT 1 FROM profissional WHERE perfil = 'superusuario')
     ELSE EXISTS (SELECT 1 FROM profissional WHERE id = ? AND perfil = 'superusuario' AND ativo = 1)
   END`;
+
+// Administrador da configuração do tablet (#122): o mesmo administrador inicial do
+// INSERT_SUPERUSER sem quem peça, já com a senha provisória marcada. A condição no próprio
+// INSERT garante que ele só nasce num tablet que nunca teve superusuário.
+const INSERT_ADMINISTRATOR = `INSERT INTO profissional (${INSERT_COLUMNS}, superusuario_por, senha_provisoria)
+  SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'superusuario', NULL, 1
+  WHERE NOT EXISTS (SELECT 1 FROM profissional WHERE perfil = 'superusuario')`;
 
 // Uma linha por profissional, com quantos exames ele aplicou. Quem ainda não
 // aplicou nenhum também aparece, com 0.
@@ -122,6 +135,7 @@ const toProfessional = (row: ProfessionalRow): Professional => ({
   deactivatedAt: row.desativacao,
   superuser: row.perfil === 'superusuario',
   superuserGrantedBy: row.superusuario_por,
+  provisionalPassword: row.senha_provisoria === 1,
 });
 
 /**
@@ -265,6 +279,20 @@ export function createProfessionalRepository(
       return result.changes > 0;
     },
 
+    /**
+     * Cria o administrador na configuração do tablet (#122), com a senha provisória marcada.
+     * Devolve `false` se o tablet já teve um superusuário: aí a conta não é criada.
+     */
+    async insertAdministrator(professional: ProfessionalInsert): Promise<boolean> {
+      const database = await open();
+      const [cpfCifrado, cpfIndice] = await encryptCpf(professional.cpf);
+      const result = await database.runAsync(
+        INSERT_ADMINISTRATOR,
+        insertParams(professional, cpfCifrado, cpfIndice),
+      );
+      return result.changes > 0;
+    },
+
     findByEmail(email: string): Promise<Professional | null> {
       return findFirst('email = ?', email.trim());
     },
@@ -303,7 +331,8 @@ export function createProfessionalRepository(
     async updatePasswordHash(id: number, passwordHash: string, updatedAt: string) {
       const database = await open();
       await database.runAsync(
-        'UPDATE profissional SET senha_hash = ?, last_update = ? WHERE id = ?',
+        // Qualquer troca de senha desfaz a senha provisória do administrador (#122).
+        'UPDATE profissional SET senha_hash = ?, last_update = ?, senha_provisoria = 0 WHERE id = ?',
         [passwordHash, updatedAt, id],
       );
     },

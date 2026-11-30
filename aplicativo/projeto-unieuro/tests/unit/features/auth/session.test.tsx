@@ -91,6 +91,60 @@ describe('sessão do profissional', () => {
     expect(result.current.professional?.superuser).toBe(true);
   });
 
+  describe('senha provisória do administrador (#122)', () => {
+    it('quem entra com a senha provisória só fica na sessão da troca', () => {
+      const { result } = renderHook(() => useSession(), { wrapper: SessionProvider });
+
+      act(() =>
+        result.current.signIn({ ...profissional, superuser: true }, { mustChangePassword: true }),
+      );
+
+      // Para as outras telas, ninguém entrou: elas voltam ao login por qualquer caminho.
+      expect(result.current.professional).toBeNull();
+      expect(result.current.pendingPasswordChange).toEqual({ ...profissional, superuser: true });
+    });
+
+    it('depois da troca, a sessão vale para todas as telas', () => {
+      const { result } = renderHook(() => useSession(), { wrapper: SessionProvider });
+      act(() => result.current.signIn(profissional, { mustChangePassword: true }));
+
+      act(() => result.current.completePasswordChange());
+
+      expect(result.current.professional).toEqual({ ...profissional, superuser: false });
+      expect(result.current.pendingPasswordChange).toBeNull();
+    });
+
+    it('sair com a troca pendente descarta tudo', () => {
+      const { result } = renderHook(() => useSession(), { wrapper: SessionProvider });
+      act(() => result.current.signIn(profissional, { mustChangePassword: true }));
+
+      act(() => result.current.signOut());
+
+      expect(result.current.professional).toBeNull();
+      expect(result.current.pendingPasswordChange).toBeNull();
+    });
+
+    it('o login comum não deixa troca pendente', () => {
+      const { result } = renderHook(() => useSession(), { wrapper: SessionProvider });
+
+      act(() => result.current.signIn(profissional));
+
+      expect(result.current.professional).not.toBeNull();
+      expect(result.current.pendingPasswordChange).toBeNull();
+    });
+
+    it('a troca pendente ao montar só vale com um profissional', () => {
+      const { result } = renderHook(() => useSession(), {
+        wrapper: ({ children }) => (
+          <SessionProvider initialMustChangePassword>{children}</SessionProvider>
+        ),
+      });
+
+      expect(result.current.professional).toBeNull();
+      expect(result.current.pendingPasswordChange).toBeNull();
+    });
+  });
+
   it('trata como médico comum quem entra sem o perfil informado', () => {
     expect(toSessionProfessional(profissional).superuser).toBe(false);
   });

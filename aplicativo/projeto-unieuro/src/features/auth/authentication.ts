@@ -10,16 +10,24 @@ export type Credentials = {
 export type StoredCredentials = SessionProfessional & {
   passwordHash: string;
   active: boolean;
+  /** Senha provisória do administrador (#122): precisa ser trocada antes de entrar. */
+  provisionalPassword?: boolean;
 };
 
 export type CredentialsRepository = {
   findByEmail(email: string): Promise<StoredCredentials | null>;
+  /**
+   * Se o tablet já teve um superusuário. Sem nenhum, o login oferece configurar o administrador
+   * (#122). Opcional para as telas que só autenticam.
+   */
+  hasSuperuser?(): Promise<boolean>;
 };
 
 // O profissional sai daqui só com os campos da sessão: o hash da senha e o CPF
 // ficam na camada de dados.
+// `mustChangePassword` leva a pessoa à troca da senha provisória antes da tela inicial (#122).
 export type AuthenticationResult =
-  | { success: true; professional: SessionProfessional }
+  | { success: true; professional: SessionProfessional; mustChangePassword: boolean }
   | { success: false; reason: 'missing-fields' | 'invalid-credentials'; message: string };
 
 const MISSING_FIELDS_MESSAGE = 'Preencha e-mail e senha para continuar.';
@@ -43,5 +51,9 @@ export async function authenticate(
     return { success: false, reason: 'invalid-credentials', message: INVALID_CREDENTIALS_MESSAGE };
   }
 
-  return { success: true, professional: toSessionProfessional(professional) };
+  return {
+    success: true,
+    professional: toSessionProfessional(professional),
+    mustChangePassword: professional.provisionalPassword === true,
+  };
 }
