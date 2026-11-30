@@ -1,0 +1,19 @@
+# Da instrução ao "Confirmar" de uma tarefa. Recebe TAREFA (1, 2 ou 3).
+appId: com.hgaldino05.projetounieuro
+---
+- extendedWaitUntil:
+    visible: 'Tarefa ${TAREFA} de 3'
+    timeout: 15000
+# Retomando um teste, a tarefa pode já estar aberta, sem o botão "Começar".
+- runFlow:
+    when:
+      notVisible: 'Confirmar'
+    commands:
+      - scrollUntilVisible:
+          element: 'Começar'
+      - tapOn: 'Começar'
+- assertVisible: 'Tarefa ${TAREFA} de 3'
+- swipe:
+    from: 'Área de desenho: .*'
+    direction: RIGHT
+- tapOn: 'Confirmar'

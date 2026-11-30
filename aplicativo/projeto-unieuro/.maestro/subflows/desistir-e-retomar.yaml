@@ -1,0 +1,22 @@
+# Desiste na tarefa 2, confere a tela de exame interrompido e retoma (#25).
+appId: com.hgaldino05.projetounieuro
+---
+- extendedWaitUntil:
+    visible: 'Tarefa 2 de 3'
+    timeout: 15000
+- tapOn: 'Desistir do exame'
+- assertVisible: "Desistir do exame\\?"
+- scrollUntilVisible:
+    element: 'Sim, desistir'
+- tapOn: 'Sim, desistir'
+
+- extendedWaitUntil:
+    visible: 'Exame interrompido'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Parou na tarefa 2: Copie este cubo'
+- assertVisible: '1 de 3 desenhos salvos'
+- scrollUntilVisible:
+    element: 'Retomar exame'
+# A retomada só existe nesta tela, logo depois da desistência.
+- tapOn: 'Retomar exame'

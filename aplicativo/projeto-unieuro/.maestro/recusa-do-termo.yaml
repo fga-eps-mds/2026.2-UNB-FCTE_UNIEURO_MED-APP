@@ -1,0 +1,8 @@
+# Recusa do termo de consentimento (#21, #145).
+# ATENÇÃO: apaga todos os dados do app no aparelho.
+appId: com.hgaldino05.projetounieuro
+name: Recusa do termo
+---
+- runFlow: subflows/cadastro-e-login.yaml
+- runFlow: subflows/novo-exame.yaml
+- runFlow: subflows/recusa.yaml

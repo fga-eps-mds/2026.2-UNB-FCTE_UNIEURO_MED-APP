@@ -1,0 +1,18 @@
+# Confere a tela final do paciente (#11), devolve o aparelho ao profissional e
+# espera a análise do modelo terminar no resultado (#12).
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- extendedWaitUntil:
+    visible: 'Muito obrigado pela sua participação!'
+    timeout: 30000
+# O paciente não vê escore nem resultado.
+- assertNotVisible: '.*([Ee]score|[Rr]esultado|[Pp]robabilidade|[Rr]isco).*'
+- tapOn: 'Sou o profissional de saúde'
+- inputText: ${output.medico.digitosCpf}
+- hideKeyboard
+- tapOn: 'Confirmar'
+# A primeira análise abre o modelo no aparelho e pode demorar num celular antigo.
+- extendedWaitUntil:
+    visible: 'Resultado do exame'
+    timeout: 180000

@@ -1,0 +1,7 @@
+# O Google oferece salvar a senha de teste na conta do aparelho: o teste sempre recusa.
+# O texto do botão muda depois de algumas recusas.
+appId: com.hgaldino05.projetounieuro
+---
+- tapOn:
+    text: '(Agora não|Não, obrigado.*|Nunca|Not now|No thanks|Never)'
+    optional: true

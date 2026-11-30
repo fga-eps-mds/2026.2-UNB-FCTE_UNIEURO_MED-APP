@@ -1,0 +1,20 @@
+# Recusa do termo (#21): voltar atrás mantém o termo; confirmar cancela o exame antes
+# de qualquer desenho. Começa no termo e termina na tela do paciente.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- tapOn: 'Recusar'
+- assertVisible: "Recusar a participação\\?"
+- tapOn: 'Voltar'
+- assertVisible: 'Etapa 2 de 5.*'
+- tapOn: 'Recusar'
+- tapOn: 'Confirmar recusa'
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 15000
+- assertNotVisible: 'Tarefa 1 de 3'
+- scrollUntilVisible:
+    element: '.*${output.paciente.nome}.*Recusou o termo.*'
+- tapOn: '.*${output.paciente.nome}.*Recusou o termo.*'
+- scrollUntilVisible:
+    element: '.*aplicado por.*Recusou o termo.*'

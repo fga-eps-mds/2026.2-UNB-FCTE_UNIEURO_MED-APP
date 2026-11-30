@@ -162,6 +162,12 @@ Se houver problemas relacionados ao cache do Expo, reinicie o servidor limpando-
 npx expo start --clear
 ```
 
+### Testes de ponta a ponta no APK
+
+Os fluxos principais também são testados sobre o APK instalado, com o [Maestro](https://docs.maestro.dev/), num tablet ou emulador. A instalação, o preparo do aparelho e a execução estão no [guia dos testes de ponta a ponta](aplicativo/projeto-unieuro/.maestro/README.md).
+
+> **Atenção:** esses testes apagam todos os dados do MED no aparelho. Rode apenas onde houver somente dados de teste.
+
 ## Como contribuir
 
 1. Crie uma branch a partir da `develop`.
