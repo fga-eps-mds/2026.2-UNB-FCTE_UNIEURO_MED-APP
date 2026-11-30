@@ -8,17 +8,20 @@
  * desativação da conta, a versão 5 guarda a decisão do TCLE, a versão 6 cria as
  * tarefas de desenho, o desenho e o traçado, a versão 7 guarda as autorizações dos
  * itens 9 e 10 do TCLE, a versão 8 guarda o CPF cifrado do responsável legal e a
- * versão 9 guarda o perfil do profissional (médico ou superusuário).
- * Nenhuma delas existe ainda no
- * `schema.sql` do MED-IA: as
- * duas cópias divergem a partir da versão 2 até que o repositório MED-IA seja
- * atualizado.
+ * versão 9 guarda o perfil do profissional (médico ou superusuário), a versão 10
+ * registra a desistência do exame, a versão 11 a exclusão de exame e de paciente, a
+ * versão 12 a marcação do exame, a versão 13 o resultado do modelo, a versão 14 a
+ * senha provisória do administrador e a versão 15 prepara a sincronização entre
+ * tablets. Nenhuma delas existe ainda no
+ * `schema.sql` do MED-IA: as duas cópias divergem a partir da versão 2 até que o
+ * repositório MED-IA seja atualizado.
  */
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { protectStoredCpfs } from '@/db/cpf-migration';
 import type { CpfProtector } from '@/db/cpf-protection';
+import { SCHEMA_V15 } from '@/db/sync-migration';
 
 export const DATABASE_NAME = 'med.db';
 
@@ -498,7 +501,8 @@ export type MigrationStep =
  * posição 10 à versão 11 (exclusão de exame e de paciente), a posição 11 à
  * versão 12 (marcação do exame como teste ou ensino), a posição 12 à versão 13
  * (resultado do modelo), a posição 13 à versão 14 (senha provisória do
- * administrador), e assim por diante.
+ * administrador), a posição 14 à versão 15 (sincronização entre tablets), e
+ * assim por diante.
  * Para mudar o esquema,
  * acrescente um passo no fim; não altere os que já existem, porque os tablets com
  * o banco criado não os executam de novo.
@@ -518,6 +522,7 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   SCHEMA_V12,
   SCHEMA_V13,
   SCHEMA_V14,
+  SCHEMA_V15,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

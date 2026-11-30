@@ -70,12 +70,6 @@ export const LOAD_FAILED_MESSAGE =
 export const CPF_SEARCH_FAILED_MESSAGE =
   'Não foi possível buscar pelo CPF agora. Busque pelo nome ou pelo número da ficha.';
 
-// Ações cujo fluxo chega em histórias seguintes. O botão já fica no lugar
-// combinado com o PO e avisa o que ainda falta.
-const PENDING = {
-  sync: 'A sincronização entre tablets está em estudo e ainda não está disponível.',
-};
-
 /** Tempo que o aviso rápido fica na tela, como pede o guia de identidade visual. */
 export const NOTICE_DURATION_MS = 4000;
 
@@ -272,7 +266,7 @@ export default function HomeScreen({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => showNotice(PENDING.sync)}
+                onPress={() => router.push('/sincronizar')}
                 style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}>
                 {allProfessionals && <ButtonIcon name="sync" color={theme.primary} />}
                 <Text style={styles.outlineButtonText}>Sincronizar tablets</Text>

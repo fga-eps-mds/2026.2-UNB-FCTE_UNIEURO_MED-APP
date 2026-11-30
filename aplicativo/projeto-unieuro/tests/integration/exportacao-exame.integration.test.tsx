@@ -6,6 +6,7 @@ import { createDrawingRepository, type TaskType } from '@/db/drawing-repository'
 import { createExamResultRepository } from '@/db/exam-result-repository';
 import { createExportRepository } from '@/db/export-repository';
 import { createMarkingRepository } from '@/db/marking-repository';
+import { createModelResultRepository } from '@/db/model-result-repository';
 import { SessionProvider, type SessionProfessional } from '@/features/auth/session';
 import { exportarExames } from '@/features/exportacao/exportacao';
 import { validarNoEsquema } from '../test-support/esquema-exportacao';
@@ -164,14 +165,26 @@ describe('exportar XML de um exame solo na tela de resultado (#22)', () => {
 
   describe('resultado do modelo no XML do exame (#12)', () => {
     async function exportarExamePontuado(opcoes: { termoRecusadoDepois?: boolean } = {}) {
-      const exameId = await gravarExamePontuado(tablet, { profissionalId: ana.id });
-      // O fluxo real nunca pontua exame sem aceite; aqui o termo muda depois do escore, para
-      // provar que o arquivo confere o aceite na hora de exportar.
+      // O fluxo real nunca pontua exame sem aceite; aqui o termo muda antes do escore entrar,
+      // para provar que o arquivo confere o aceite na hora de exportar. A versão 15 (#118) não
+      // deixa mudar o termo do exame já concluído, então ele muda enquanto o exame espera o
+      // modelo, e o escore é gravado depois.
+      const exameId = await gravarExamePontuado(tablet, {
+        profissionalId: ana.id,
+        ...(opcoes.termoRecusadoDepois ? { resultado: null } : {}),
+      });
       if (opcoes.termoRecusadoDepois) {
         await tablet.database.runAsync(
           'UPDATE consentimento SET aceito = 0, assinatura_png = NULL WHERE id_avaliacao = ?',
           [exameId],
         );
+        // O escore precisa estar gravado: senão o arquivo ficaria sem ele por outro motivo.
+        await expect(
+          createModelResultRepository(async () => tablet.database).saveResult(
+            exameId,
+            RESULTADO_DE_TESTE,
+          ),
+        ).resolves.toBe(true);
       }
       abrirResultado(ana, exameId);
       const user = userEvent.setup();

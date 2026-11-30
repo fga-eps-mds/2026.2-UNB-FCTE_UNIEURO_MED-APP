@@ -51,6 +51,7 @@
       "./plugins/with-data-extraction-rules",
       "./plugins/with-gradle-jdk",
       "./plugins/with-release-signing",
+      "expo-sharing",
       "./plugins/with-modelo-ia"
     ],
     "experiments": {

@@ -541,15 +541,14 @@ describe('HomeScreen', () => {
   });
 
   describe('Cenário: sincronizar tablets', () => {
-    it('informa que a sincronização ainda não está disponível', async () => {
+    it('abre a sincronização entre tablets', async () => {
       const user = userEvent.setup();
       renderTela();
 
       await user.press(screen.getByRole('button', { name: 'Sincronizar tablets' }));
 
-      expect(
-        screen.getByText(/sincronização entre tablets .* ainda não está disponível/),
-      ).toBeOnTheScreen();
+      expect(useRouter().push).toHaveBeenCalledWith('/sincronizar');
+      expect(screen.queryByTestId('aviso-rapido')).toBeNull();
     });
   });
 
@@ -602,16 +601,6 @@ describe('HomeScreen', () => {
       );
 
       expect(screen.getByRole('button', { name: 'Exportar todos (XML)' })).toBeDisabled();
-    });
-
-    it('o botão "Sincronizar tablets" avisa o que ainda falta', async () => {
-      const user = userEvent.setup();
-      renderTela();
-
-      await user.press(screen.getByRole('button', { name: 'Sincronizar tablets' }));
-
-      expect(screen.getByTestId('aviso-rapido')).toBeOnTheScreen();
-      expect(screen.getByText(/em estudo/)).toBeOnTheScreen();
     });
 
     it('abre a tela dos exames do paciente', async () => {
@@ -770,20 +759,25 @@ describe('HomeScreen', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    it('é uma mensagem de informação, sem o alerta padrão do Android', () => {
+    /** O aviso que a tela mostra hoje é o da exportação concluída. */
+    async function exportarTodos() {
+      fireEvent.press(screen.getByRole('button', { name: 'Exportar todos (XML)' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Salvar arquivo' }));
+      await act(async () => {});
+    }
+
+    it('é uma mensagem de informação, sem o alerta padrão do Android', async () => {
       renderTela();
 
-      fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tablets' }));
+      await exportarTodos();
 
-      expect(
-        screen.getByLabelText(/^Informação\. A sincronização entre tablets/),
-      ).toBeOnTheScreen();
+      expect(screen.getByLabelText(/^Informação\. Arquivo salvo/)).toBeOnTheScreen();
     });
 
-    it('some sozinho depois de 4 segundos', () => {
+    it('some sozinho depois de 4 segundos', async () => {
       renderTela();
 
-      fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tablets' }));
+      await exportarTodos();
       act(() => jest.advanceTimersByTime(NOTICE_DURATION_MS - 1));
       expect(screen.getByTestId('aviso-rapido')).toBeOnTheScreen();
 
@@ -791,17 +785,12 @@ describe('HomeScreen', () => {
       expect(screen.queryByTestId('aviso-rapido')).toBeNull();
     });
 
-    it('troca a mensagem e reinicia a contagem a cada toque', async () => {
+    it('reinicia a contagem a cada toque', async () => {
       renderTela();
 
-      fireEvent.press(screen.getByRole('button', { name: 'Exportar todos (XML)' }));
-      fireEvent.press(screen.getByRole('button', { name: 'Salvar arquivo' }));
-      await act(async () => {});
+      await exportarTodos();
       act(() => jest.advanceTimersByTime(3000));
-      fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tablets' }));
-
-      expect(screen.queryByText(/Arquivo salvo/)).toBeNull();
-      expect(screen.getByText(/em estudo/)).toBeOnTheScreen();
+      await exportarTodos();
 
       act(() => jest.advanceTimersByTime(3000));
       expect(screen.getByTestId('aviso-rapido')).toBeOnTheScreen();

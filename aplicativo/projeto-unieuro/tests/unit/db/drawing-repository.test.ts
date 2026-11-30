@@ -362,7 +362,10 @@ describe('Cenário: exame aguarda o resultado depois da última tarefa', () => {
   it('não muda o exame que já saiu de em andamento', async () => {
     await mudarEstado('interrompida');
 
-    await repository.salvarDesenho(desenho({ ordem: 3, tipo: 'trilhas', encerraExame: true }));
+    // A interrompida é final desde a #118: o banco recusa o desenho, e nada muda.
+    await expect(
+      repository.salvarDesenho(desenho({ ordem: 3, tipo: 'trilhas', encerraExame: true })),
+    ).rejects.toThrow(/avaliacao finalizada nao pode mudar/);
 
     expect((await exame())!.estado).toBe('interrompida');
   });
