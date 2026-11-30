@@ -29,7 +29,7 @@ function renderCard(nearby: FakeNearby | null, openLocationSettings = jest.fn(as
     <NearbySyncCard
       nearby={nearby}
       service={service}
-      confirmPassword={async () => true}
+      confirmProfessional={async () => true}
       openLocationSettings={openLocationSettings}
       styles={styles}
       placeholderColor={Colors.light.placeholder}

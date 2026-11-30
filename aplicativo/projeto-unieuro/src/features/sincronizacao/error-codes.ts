@@ -69,8 +69,8 @@ export const SYNC_ERRORS = {
     action: 'Confira se o outro tablet está perto e com a tela de sincronização aberta.',
   },
   202: {
-    title: 'Senha incorreta',
-    action: 'Digite a senha com que você entrou no aplicativo.',
+    title: 'Dígitos do CPF incorretos',
+    action: 'Digite os quatro primeiros dígitos do CPF de quem entrou no aplicativo.',
   },
   203: { title: 'Falha ao aceitar a conexão', action: MOVE_CLOSER },
   204: {
@@ -82,7 +82,7 @@ export const SYNC_ERRORS = {
     title: 'A conexão caiu antes de começar a troca',
     action: `Nada foi alterado neste tablet. ${MOVE_CLOSER}`,
   },
-  207: { title: 'Falha ao conferir a senha', action: RETRY_OR_REPORT },
+  207: { title: 'Falha ao conferir os dígitos do CPF', action: RETRY_OR_REPORT },
 
   // 3xx: troca pelo Nearby.
   301: { title: 'Os tablets estão com versões diferentes do aplicativo', action: SAME_VERSION },
@@ -115,17 +115,20 @@ export const SYNC_ERRORS = {
   },
 
   // 4xx: troca por arquivo.
-  401: { title: 'Senha não informada', action: 'Digite a sua senha para continuar.' },
+  401: {
+    title: 'Dígitos do CPF não informados',
+    action: 'Digite os quatro primeiros dígitos do seu CPF para continuar.',
+  },
   402: {
-    title: 'Senha incorreta',
-    action: 'Digite a senha com que você entrou no aplicativo.',
+    title: 'Dígitos do CPF incorretos',
+    action: 'Digite os quatro primeiros dígitos do CPF de quem entrou no aplicativo.',
   },
   403: { title: 'Falha ao gerar o pacote', action: RETRY_OR_REPORT },
   404: {
     title: 'Falha ao enviar o pacote',
     action: 'Tente de novo ou escolha outro aplicativo para enviar o arquivo.',
   },
-  405: { title: 'Falha ao conferir a senha', action: RETRY_OR_REPORT },
+  405: { title: 'Falha ao conferir os dígitos do CPF', action: RETRY_OR_REPORT },
   410: {
     title: 'Código do pacote incompleto',
     action: 'Digite o código de 12 caracteres exibido no outro tablet.',
@@ -184,7 +187,7 @@ export const syncFailure = (
 const KEPT = 'Os dados recebidos até ali foram salvos.';
 
 export type FailureText = {
-  /** "Senha incorreta (Cód. de Erro: 202)". */
+  /** "Dígitos do CPF incorretos (Cód. de Erro: 202)". */
   headline: string;
   /** O que fazer, ou `null`. */
   action: string | null;

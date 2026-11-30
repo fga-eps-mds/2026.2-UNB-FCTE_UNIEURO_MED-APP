@@ -8,6 +8,7 @@ import {
   type NearbySession,
   type NearbyState,
 } from '@/features/sincronizacao/nearby-session';
+import { createProfessionalConfirmation } from '@/features/sincronizacao/professional-confirmation';
 import { createSyncService } from '@/features/sincronizacao/sync-service';
 
 import { FakeAir, type FakeNearby, until } from '../test-support/fake-nearby';
@@ -34,12 +35,18 @@ type Tablet = {
 };
 
 const opened: TabletDeTeste[] = [];
+
+/** Os dígitos do CPF de quem está logado, conferidos no banco como na tela final do exame. */
+const confirmarNo = (tablet: TabletDeTeste, crm: string) => async (digits: string) => {
+  const logado = await tablet.repository.findByEmail(`${crm}@unieuro.com.br`);
+  return logado !== null && createProfessionalConfirmation(tablet.repository)(logado.id, digits);
+};
 let nextKey = 1;
 
 async function createTablet(
   air: FakeAir,
   id: string,
-  password: string,
+  crm: string,
   batchMaxBytes?: number,
 ): Promise<Tablet> {
   const device = await abrirTablet(protetorComChave(nextKey++));
@@ -53,7 +60,7 @@ async function createTablet(
   const session = createNearbySession({
     api: radio,
     sync: service,
-    confirmPassword: async (typed) => typed === password,
+    confirmProfessional: confirmarNo(device, crm),
     wait: async () => undefined,
   });
   const states: NearbyState[] = [];
@@ -102,8 +109,8 @@ let brunoTablet: Tablet;
 
 beforeEach(async () => {
   air = new FakeAir();
-  anaTablet = await createTablet(air, 'tablet-a', 'senha-da-ana');
-  brunoTablet = await createTablet(air, 'tablet-b', 'senha-do-bruno');
+  anaTablet = await createTablet(air, 'tablet-a', '11111');
+  brunoTablet = await createTablet(air, 'tablet-b', '22222');
   await register(anaTablet, 'Ana Souza', '11111', '11144477735');
   await register(brunoTablet, 'Bruno Lima', '22222', '22233344405');
 });
@@ -117,14 +124,14 @@ afterEach(async () => {
 });
 
 describe('sincronização com tablet próximo', () => {
-  it('dois tablets próximos trocam os dados nos dois sentidos depois de confirmar dígitos e senha', async () => {
+  it('dois tablets próximos trocam os dados nos dois sentidos depois de conferir o código e os dígitos do CPF', async () => {
     await connect(anaTablet, brunoTablet);
 
     for (const tablet of [anaTablet, brunoTablet]) {
       expect(tablet.session.getState()).toMatchObject({ phase: 'confirming', digits: '4821' });
     }
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
     await until(() => phase(anaTablet) === 'done' && phase(brunoTablet) === 'done');
 
     const stateA = await professionals(anaTablet);
@@ -148,10 +155,10 @@ describe('sincronização com tablet próximo', () => {
     expect(anaTablet.radio.name).toMatch(/^Tablet [0-9A-F]{4}$/);
   });
 
-  it('não aceita a conexão com a senha errada', async () => {
+  it('não aceita a conexão com os dígitos do CPF errados', async () => {
     await connect(anaTablet, brunoTablet);
 
-    await anaTablet.session.confirm('senha-errada');
+    await anaTablet.session.confirm('9999');
 
     expect(anaTablet.session.getState()).toMatchObject({
       phase: 'confirming',
@@ -163,7 +170,7 @@ describe('sincronização com tablet próximo', () => {
 
   it('o outro tablet cancelar a confirmação encerra a tentativa sem gravar nada', async () => {
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
+    await anaTablet.session.confirm('1114');
 
     await brunoTablet.session.cancel();
     await until(() => phase(anaTablet) === 'failed');
@@ -189,14 +196,14 @@ describe('sincronização com tablet próximo', () => {
 
   it('na segunda sincronização manda só o que o outro tablet ainda não tem', async () => {
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
     await until(() => phase(anaTablet) === 'done' && phase(brunoTablet) === 'done');
     air.sent.length = 0;
 
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
     await until(() => phase(anaTablet) === 'done' && phase(brunoTablet) === 'done');
 
     const packages = air.sent
@@ -213,8 +220,8 @@ describe('sincronização com tablet próximo', () => {
     // O lote do tablet A nunca chega ao B.
     air.dropWhen = (text) => text.includes('"tipo":"lote"') && text.includes('Ana Souza');
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
     await until(() => phase(brunoTablet) !== 'syncing' && phase(brunoTablet) !== 'waiting');
 
     expect(brunoTablet.session.getState()).toMatchObject({
@@ -228,8 +235,8 @@ describe('sincronização com tablet próximo', () => {
     // A confirmação do tablet B nunca chega ao A.
     air.dropWhen = (text, from) => from === 'tablet-b' && text.includes('"tipo":"lote_ok"');
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
     await until(() => phase(anaTablet) === 'done' && phase(brunoTablet) === 'done');
 
     expect(anaTablet.session.getState()).toMatchObject({
@@ -247,8 +254,8 @@ describe('sincronização com tablet próximo', () => {
     const describe = brunoTablet.service.describeLocal;
     brunoTablet.service.describeLocal = async () => ({ ...(await describe()), schemaVersion: 99 });
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
     await until(() => phase(anaTablet) === 'failed' && phase(brunoTablet) === 'failed');
 
     // Cada um detecta a diferença ao ler a apresentação do outro.
@@ -260,8 +267,8 @@ describe('sincronização com tablet próximo', () => {
 
   it('para quando o outro tablet manda dados que este não reconhece', async () => {
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
 
     // Chega antes de qualquer mensagem de verdade.
     anaTablet.radio.emit('onMessage', { endpointId: 'tablet-b', text: 'lixo sem cabeçalho' });
@@ -278,8 +285,8 @@ describe('sincronização com tablet próximo', () => {
       apply: async () => ({ ok: false, reason: 'erro', failure: syncFailure(313) }),
     });
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
     await until(() => phase(anaTablet) === 'failed' && phase(brunoTablet) === 'failed');
 
     // O A recebeu o lote do B antes da falha, por isso avisa que ele ficou.
@@ -292,7 +299,7 @@ describe('sincronização com tablet próximo', () => {
   });
 
   it('recusa um terceiro tablet enquanto já está conectado a outro', async () => {
-    const carla = await createTablet(air, 'tablet-c', 'senha-da-carla');
+    const carla = await createTablet(air, 'tablet-c', '33333');
     await connect(anaTablet, brunoTablet);
     await carla.session.start();
 
@@ -347,8 +354,8 @@ describe('envio em lotes', () => {
   beforeEach(async () => {
     for (const device of opened.splice(0)) await device.fechar();
     air = new FakeAir();
-    anaTablet = await createTablet(air, 'tablet-a', 'senha-da-ana', SMALL_BATCH);
-    brunoTablet = await createTablet(air, 'tablet-b', 'senha-do-bruno', SMALL_BATCH);
+    anaTablet = await createTablet(air, 'tablet-a', '11111', SMALL_BATCH);
+    brunoTablet = await createTablet(air, 'tablet-b', '22222', SMALL_BATCH);
     await register(anaTablet, 'Ana Souza', '11111', '11144477735');
     await register(brunoTablet, 'Bruno Lima', '22222', '22233344405');
     for (const [i, name] of ['Carla Dias', 'Davi Rocha', 'Elisa Melo'].entries()) {
@@ -358,8 +365,8 @@ describe('envio em lotes', () => {
 
   async function synchronize() {
     await connect(anaTablet, brunoTablet);
-    await anaTablet.session.confirm('senha-da-ana');
-    await brunoTablet.session.confirm('senha-do-bruno');
+    await anaTablet.session.confirm('1114');
+    await brunoTablet.session.confirm('2223');
   }
 
   it('manda um lote por vez, cada um confirmado antes do próximo, e mostra o progresso', async () => {

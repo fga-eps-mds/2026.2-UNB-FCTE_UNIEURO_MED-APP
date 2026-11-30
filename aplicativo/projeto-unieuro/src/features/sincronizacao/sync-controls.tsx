@@ -1,5 +1,6 @@
 import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { CPF_DIGITS, onlyCpfDigits } from '@/features/sincronizacao/professional-confirmation';
 import type { SyncStyles } from '@/features/sincronizacao/sync.styles';
 
 type ActionButtonProps = {
@@ -37,14 +38,51 @@ export function ActionButton({
 
 type LabeledInputProps = Pick<
   TextInputProps,
-  'value' | 'onChangeText' | 'placeholder' | 'secureTextEntry' | 'autoCapitalize'
+  | 'value'
+  | 'onChangeText'
+  | 'placeholder'
+  | 'secureTextEntry'
+  | 'autoCapitalize'
+  | 'inputMode'
+  | 'keyboardType'
+  | 'maxLength'
 > & {
   label: string;
-  /** Precisa ser único: a tela tem mais de um campo de senha. */
+  /** Precisa ser único: a tela tem mais de um campo de confirmação. */
   accessibilityLabel: string;
   placeholderColor: string;
   styles: SyncStyles;
 };
+
+export const CPF_DIGITS_LABEL = 'QUATRO PRIMEIROS DÍGITOS DO SEU CPF';
+
+type CpfDigitsInputProps = {
+  /** Precisa ser único: a tela tem mais de um campo de confirmação. */
+  accessibilityLabel: string;
+  value: string;
+  onChangeText: (digits: string) => void;
+  placeholderColor: string;
+  styles: SyncStyles;
+};
+
+/**
+ * Os quatro primeiros dígitos do CPF de quem está logado, como na tela final do exame
+ * (#11): teclado numérico, só dígitos e escondidos enquanto se digita.
+ */
+export function CpfDigitsInput({ onChangeText, ...props }: CpfDigitsInputProps) {
+  return (
+    <LabeledInput
+      {...props}
+      label={CPF_DIGITS_LABEL}
+      inputMode="numeric"
+      keyboardType="number-pad"
+      maxLength={CPF_DIGITS}
+      onChangeText={(text) => onChangeText(onlyCpfDigits(text))}
+      placeholder="0000"
+      secureTextEntry
+    />
+  );
+}
 
 export function LabeledInput({
   label,

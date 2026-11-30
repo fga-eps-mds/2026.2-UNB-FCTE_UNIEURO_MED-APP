@@ -37,10 +37,10 @@ describe('catálogo de códigos', () => {
 describe('describeFailure', () => {
   it('mostra o título com o código e, embaixo, o que fazer', () => {
     expect(describeFailure(syncFailure(202))).toEqual({
-      headline: 'Senha incorreta (Cód. de Erro: 202)',
-      action: 'Digite a senha com que você entrou no aplicativo.',
+      headline: 'Dígitos do CPF incorretos (Cód. de Erro: 202)',
+      action: 'Digite os quatro primeiros dígitos do CPF de quem entrou no aplicativo.',
       spoken:
-        'Senha incorreta. Código de erro 202. Digite a senha com que você entrou no aplicativo.',
+        'Dígitos do CPF incorretos. Código de erro 202. Digite os quatro primeiros dígitos do CPF de quem entrou no aplicativo.',
       warning: false,
     });
   });

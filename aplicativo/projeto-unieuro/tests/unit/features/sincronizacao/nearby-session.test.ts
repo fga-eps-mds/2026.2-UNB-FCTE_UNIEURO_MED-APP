@@ -20,7 +20,9 @@ jest.mock('@/db/cpf-runtime', () => ({ cpfProtector: {} }));
 
 const DEVICE = 'a1b2c3d4-0000-4000-8000-000000000000';
 
-function createSession(confirmPassword: (password: string) => Promise<boolean> = async () => true) {
+function createSession(
+  confirmProfessional: (digits: string) => Promise<boolean> = async () => true,
+) {
   const radio = new FakeAir().device('tablet-a');
   const sync = {
     describeLocal: jest.fn(async () => ({ deviceId: DEVICE, schemaVersion: 4, vector: {} })),
@@ -35,7 +37,7 @@ function createSession(confirmPassword: (password: string) => Promise<boolean> =
   const session = createNearbySession({
     api: radio,
     sync,
-    confirmPassword,
+    confirmProfessional,
     wait: async () => undefined,
   });
   return { radio, sync, session };
@@ -76,7 +78,7 @@ async function reachSyncing(session: NearbySession, radio: FakeNearby) {
   radio.sendMessage = jest.fn(async () => undefined);
   radio.acceptConnection = jest.fn(async () => undefined);
   await reachConfirming(session, radio);
-  await session.confirm('senha');
+  await session.confirm('5299');
   radio.emit('onConnectionResult', { endpointId: PEER, ok: true, statusCode: 0 });
 }
 
@@ -390,7 +392,7 @@ describe('pedido de conexão', () => {
   async function reachWaiting(session: NearbySession, radio: FakeNearby) {
     radio.acceptConnection = jest.fn(async () => undefined);
     await reachConfirming(session, radio);
-    await session.confirm('senha');
+    await session.confirm('5299');
   }
 
   afterEach(() => {
@@ -408,7 +410,7 @@ describe('pedido de conexão', () => {
     session.stop();
   });
 
-  it('segue para a senha mesmo se a busca não parar', async () => {
+  it('segue para a confirmação mesmo se a busca não parar', async () => {
     const { radio, session } = createSession();
     radio.stopSearching.mockImplementationOnce(() => {
       throw new Error('falhou');
@@ -420,7 +422,7 @@ describe('pedido de conexão', () => {
     session.stop();
   });
 
-  it('o mesmo tablet pedindo de novo não volta à senha nem cancela a conexão', async () => {
+  it('o mesmo tablet pedindo de novo não volta à confirmação nem cancela a conexão', async () => {
     // Os dois tablets tocaram um no outro ao mesmo tempo.
     const { radio, session } = createSession();
     const reject = jest.spyOn(radio, 'rejectConnection');
@@ -438,7 +440,7 @@ describe('pedido de conexão', () => {
     session.stop();
   });
 
-  it('o mesmo tablet pedindo de novo na senha mantém os dígitos da primeira', async () => {
+  it('o mesmo tablet pedindo de novo na confirmação mantém o código da primeira', async () => {
     const { radio, session } = createSession();
     await reachConfirming(session, radio);
 
@@ -515,7 +517,7 @@ describe('pedido de conexão', () => {
     session.stop();
   });
 
-  it('ao cancelar na senha, volta a anunciar e procurar', async () => {
+  it('ao cancelar na confirmação, volta a anunciar e procurar', async () => {
     const { radio, session } = createSession();
     const reject = jest.spyOn(radio, 'rejectConnection').mockResolvedValue(undefined);
     await reachConfirming(session, radio);
@@ -570,13 +572,13 @@ describe('código de cada falha', () => {
     });
   });
 
-  it('207: a conferência da senha falha e a tela pode tentar de novo', async () => {
+  it('207: a conferência dos dígitos do CPF falha e a tela pode tentar de novo', async () => {
     const { radio, session } = createSession(async () => {
       throw new Error('banco fechado');
     });
     await reachConfirming(session, radio);
 
-    await session.confirm('senha');
+    await session.confirm('5299');
 
     expect(session.getState()).toMatchObject({
       phase: 'confirming',
@@ -593,7 +595,7 @@ describe('código de cada falha', () => {
     };
     await reachConfirming(session, radio);
 
-    await session.confirm('senha');
+    await session.confirm('5299');
 
     expect(session.getState()).toEqual({
       phase: 'failed',
@@ -605,7 +607,7 @@ describe('código de cada falha', () => {
     const { radio, session } = createSession();
     radio.acceptConnection = jest.fn(async () => undefined);
     await reachConfirming(session, radio);
-    await session.confirm('senha');
+    await session.confirm('5299');
 
     radio.emit('onConnectionResult', { endpointId: PEER, ok: false, statusCode: 8007 });
 

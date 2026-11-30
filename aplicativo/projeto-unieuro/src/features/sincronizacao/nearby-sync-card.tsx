@@ -14,7 +14,7 @@ import {
   type SyncProgress,
 } from '@/features/sincronizacao/nearby-session';
 import { describeSummary } from '@/features/sincronizacao/summary-text';
-import { ActionButton, LabeledInput } from '@/features/sincronizacao/sync-controls';
+import { ActionButton, CpfDigitsInput } from '@/features/sincronizacao/sync-controls';
 import type { SyncStyles } from '@/features/sincronizacao/sync.styles';
 import type { SyncService } from '@/features/sincronizacao/sync-service';
 
@@ -22,7 +22,8 @@ type NearbySyncCardProps = {
   /** `null` no Expo Go. */
   nearby: NearbyApi | null;
   service: Pick<SyncService, 'describeLocal' | 'prepareBatchesFor' | 'receiveBatches'>;
-  confirmPassword: (password: string) => Promise<boolean>;
+  /** Os quatro primeiros dígitos do CPF de quem está logado. */
+  confirmProfessional: (digits: string) => Promise<boolean>;
   /** Chamado depois de gravar os dados recebidos. */
   onReceived?: () => void;
   openLocationSettings?: () => Promise<void>;
@@ -63,15 +64,15 @@ type SessionProps = Omit<NearbySyncCardProps, 'nearby'> & { nearby: NearbyApi };
 function NearbySession({
   nearby,
   service,
-  confirmPassword,
+  confirmProfessional,
   onReceived,
   openLocationSettings = openSystemLocationSettings,
   styles,
   placeholderColor,
 }: SessionProps) {
   const session = useMemo(
-    () => createNearbySession({ api: nearby, sync: service, confirmPassword }),
-    [nearby, service, confirmPassword],
+    () => createNearbySession({ api: nearby, sync: service, confirmProfessional }),
+    [nearby, service, confirmProfessional],
   );
   const [state, setState] = useState<NearbyState>(session.getState());
 
@@ -180,8 +181,8 @@ function NearbySession({
       {state.phase === 'confirming' && (
         <ConfirmStep
           state={state}
-          onConfirm={(password) => {
-            session.confirm(password).catch(() => undefined);
+          onConfirm={(digits) => {
+            session.confirm(digits).catch(() => undefined);
           }}
           onCancel={cancel}
           styles={styles}
@@ -241,15 +242,15 @@ function NearbySession({
 
 type ConfirmStepProps = {
   state: Extract<NearbyState, { phase: 'confirming' }>;
-  onConfirm: (password: string) => void;
+  onConfirm: (digits: string) => void;
   onCancel: () => void;
   styles: SyncStyles;
   placeholderColor: string;
 };
 
-// A senha digitada some junto com esta etapa.
+// Os dígitos digitados somem junto com esta etapa.
 function ConfirmStep({ state, onConfirm, onCancel, styles, placeholderColor }: ConfirmStepProps) {
-  const [password, setPassword] = useState('');
+  const [digits, setDigits] = useState('');
 
   return (
     <>
@@ -261,17 +262,15 @@ function ConfirmStep({ state, onConfirm, onCancel, styles, placeholderColor }: C
           {state.digits}
         </Text>
       </View>
-      <Text style={styles.text}>Se for igual, confirme com a sua senha.</Text>
-      <LabeledInput
-        label="CONFIRME COM A SUA SENHA"
-        accessibilityLabel="Sua senha"
-        autoCapitalize="none"
-        onChangeText={setPassword}
-        placeholder="Senha de acesso ao aplicativo"
+      <Text style={styles.text}>
+        Se for igual, confirme com os quatro primeiros dígitos do seu CPF.
+      </Text>
+      <CpfDigitsInput
+        accessibilityLabel="Quatro primeiros dígitos do seu CPF"
+        onChangeText={setDigits}
         placeholderColor={placeholderColor}
-        secureTextEntry
         styles={styles}
-        value={password}
+        value={digits}
       />
       {state.error && <FailureMessage failure={state.error} />}
       <View style={styles.actions}>
@@ -283,7 +282,7 @@ function ConfirmStep({ state, onConfirm, onCancel, styles, placeholderColor }: C
         />
         <ActionButton
           label={state.checking ? 'Conferindo...' : 'Confirmar e sincronizar'}
-          onPress={() => onConfirm(password)}
+          onPress={() => onConfirm(digits)}
           busy={state.checking}
           styles={styles}
         />

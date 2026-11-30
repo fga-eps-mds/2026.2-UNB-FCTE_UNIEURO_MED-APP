@@ -1,5 +1,5 @@
 import { professionalRepository } from '@/db/professional-repository';
-import { confirmPassword, nearbyApi, syncService } from '@/features/sincronizacao/composition';
+import { confirmProfessional, nearbyApi, syncService } from '@/features/sincronizacao/composition';
 
 jest.mock('@/db/cpf-runtime', () => ({ cpfProtector: {} }));
 
@@ -19,13 +19,11 @@ describe('composição da feature de sincronização', () => {
     expect(nearbyApi).toBeNull();
   });
 
-  it('confere a senha pela conta guardada no banco', async () => {
-    const findByEmail = jest
-      .spyOn(professionalRepository, 'findByEmail')
-      .mockResolvedValueOnce(null);
+  it('confere os dígitos do CPF pela conta guardada no banco', async () => {
+    const findById = jest.spyOn(professionalRepository, 'findById').mockResolvedValueOnce(null);
 
-    await expect(confirmPassword('ana.souza@unieuro.com.br', 'senha')).resolves.toBe(false);
-    expect(findByEmail).toHaveBeenCalledWith('ana.souza@unieuro.com.br');
-    findByEmail.mockRestore();
+    await expect(confirmProfessional(7, '5299')).resolves.toBe(false);
+    expect(findById).toHaveBeenCalledWith(7);
+    findById.mockRestore();
   });
 });

@@ -1,8 +1,13 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { Colors } from '@/constants/theme';
-import { ActionButton, LabeledInput } from '@/features/sincronizacao/sync-controls';
+import {
+  ActionButton,
+  CPF_DIGITS_LABEL,
+  CpfDigitsInput,
+  LabeledInput,
+} from '@/features/sincronizacao/sync-controls';
 import { createSyncStyles } from '@/features/sincronizacao/sync.styles';
 
 const styles = createSyncStyles(Colors.light);
@@ -46,8 +51,8 @@ describe('LabeledInput', () => {
     render(
       <>
         <LabeledInput
-          label="CONFIRME COM A SUA SENHA"
-          accessibilityLabel="Senha para gerar o pacote"
+          label="CÓDIGO DO PACOTE"
+          accessibilityLabel="Código do pacote recebido"
           placeholderColor={Colors.light.placeholder}
           styles={styles}
           value=""
@@ -55,8 +60,8 @@ describe('LabeledInput', () => {
           secureTextEntry
         />
         <LabeledInput
-          label="CONFIRME COM A SUA SENHA"
-          accessibilityLabel="Senha para importar o pacote"
+          label="CÓDIGO DO PACOTE"
+          accessibilityLabel="Código do pacote enviado"
           placeholderColor={Colors.light.placeholder}
           styles={styles}
           value=""
@@ -65,13 +70,55 @@ describe('LabeledInput', () => {
       </>,
     );
 
-    expect(screen.getAllByText('CONFIRME COM A SUA SENHA')).toHaveLength(2);
-    const input = screen.getByLabelText('Senha para gerar o pacote');
+    expect(screen.getAllByText('CÓDIGO DO PACOTE')).toHaveLength(2);
+    const input = screen.getByLabelText('Código do pacote recebido');
     await user.type(input, 'abc');
 
     // Campo controlado com valor fixo: cada tecla chega sozinha.
     expect(onChangeText.mock.calls).toEqual([['a'], ['b'], ['c']]);
     expect(input.props.secureTextEntry).toBe(true);
     expect(input.props.autoCorrect).toBe(false);
+  });
+});
+
+describe('CpfDigitsInput', () => {
+  it('pede os quatro primeiros dígitos do CPF num campo numérico e escondido', () => {
+    render(
+      <CpfDigitsInput
+        accessibilityLabel="Quatro primeiros dígitos do seu CPF"
+        placeholderColor={Colors.light.placeholder}
+        styles={styles}
+        value=""
+        onChangeText={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText(CPF_DIGITS_LABEL)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Quatro primeiros dígitos do seu CPF').props).toMatchObject({
+      secureTextEntry: true,
+      inputMode: 'numeric',
+      keyboardType: 'number-pad',
+      maxLength: 4,
+    });
+  });
+
+  it('entrega só os dígitos, mesmo colando o CPF com pontuação', () => {
+    const onChangeText = jest.fn();
+    render(
+      <CpfDigitsInput
+        accessibilityLabel="Quatro primeiros dígitos do seu CPF"
+        placeholderColor={Colors.light.placeholder}
+        styles={styles}
+        value=""
+        onChangeText={onChangeText}
+      />,
+    );
+
+    fireEvent.changeText(
+      screen.getByLabelText('Quatro primeiros dígitos do seu CPF'),
+      '529.982.247-25',
+    );
+
+    expect(onChangeText).toHaveBeenCalledWith('5299');
   });
 });

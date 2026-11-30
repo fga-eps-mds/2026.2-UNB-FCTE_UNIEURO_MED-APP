@@ -70,7 +70,8 @@ export type SyncProgress = {
 type Dependencies = {
   api: NearbyApi;
   sync: Pick<SyncService, 'describeLocal' | 'prepareBatchesFor' | 'receiveBatches'>;
-  confirmPassword: (password: string) => Promise<boolean>;
+  /** Os quatro primeiros dígitos do CPF de quem está logado, como na tela final do exame. */
+  confirmProfessional: (digits: string) => Promise<boolean>;
   /** Pausa antes de desconectar, para a última mensagem chegar. */
   wait?: (ms: number) => Promise<void>;
 };
@@ -111,14 +112,14 @@ const UNREADABLE_MESSAGE = 304;
 export const tabletName = (deviceId: string) => `Tablet ${deviceId.slice(0, 4).toUpperCase()}`;
 
 /**
- * Procura, conecta, confere os 4 dígitos e a senha e troca os dados nos dois
- * sentidos, em lotes. Cada lote é gravado numa transação e confirmado com
- * `lote_ok`, que libera o seguinte.
+ * Procura, conecta, confere o código de conferência e os quatro primeiros dígitos do CPF
+ * de quem está logado e troca os dados nos dois sentidos, em lotes. Cada lote é gravado
+ * numa transação e confirmado com `lote_ok`, que libera o seguinte.
  */
 export function createNearbySession({
   api,
   sync,
-  confirmPassword,
+  confirmProfessional,
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: Dependencies) {
   let state: NearbyState = { phase: 'idle' };
@@ -392,7 +393,7 @@ export function createNearbySession({
     if (endpointId) {
       // Outro tablet no meio de uma conexão: recusa. O mesmo tablet de novo (os dois
       // tocaram um no outro ao mesmo tempo): fica a conexão que já está em
-      // andamento, sem voltar à senha. Recusar este cancelaria as duas.
+      // andamento, sem voltar à confirmação. Recusar este cancelaria as duas.
       if (endpointId !== event.endpointId) {
         api.rejectConnection(event.endpointId).catch(() => undefined);
       }
@@ -565,13 +566,13 @@ export function createNearbySession({
       }
     },
 
-    async confirm(password: string) {
+    async confirm(digits: string) {
       if (state.phase !== 'confirming' || state.checking || !endpointId) return;
       setState({ ...state, checking: true, error: null });
 
       let failure: SyncFailure | null = null;
       try {
-        if (!(await confirmPassword(password))) failure = syncFailure(202);
+        if (!(await confirmProfessional(digits))) failure = syncFailure(202);
       } catch {
         failure = syncFailure(207);
       }

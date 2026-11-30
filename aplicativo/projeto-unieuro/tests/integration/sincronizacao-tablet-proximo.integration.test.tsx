@@ -11,6 +11,7 @@ import {
 import { createNearbySession, type NearbySession } from '@/features/sincronizacao/nearby-session';
 import NearbySyncCard from '@/features/sincronizacao/nearby-sync-card';
 import { createSyncStyles } from '@/features/sincronizacao/sync.styles';
+import { createProfessionalConfirmation } from '@/features/sincronizacao/professional-confirmation';
 import { createSyncService } from '@/features/sincronizacao/sync-service';
 
 import { FakeAir, type FakeNearby, until } from '../test-support/fake-nearby';
@@ -31,6 +32,12 @@ const SLOW = { timeout: 5000 };
 const styles = createSyncStyles(Colors.light);
 
 const opened: TabletDeTeste[] = [];
+
+/** Os dígitos do CPF de quem está logado, conferidos no banco como na tela final do exame. */
+const confirmarNo = (tablet: TabletDeTeste, crm: string) => async (digits: string) => {
+  const logado = await tablet.repository.findByEmail(`${crm}@unieuro.com.br`);
+  return logado !== null && createProfessionalConfirmation(tablet.repository)(logado.id, digits);
+};
 
 async function tabletWith(name: string, crm: string, cpf: string, key: number) {
   const tablet = await abrirTablet(protetorComChave(key));
@@ -60,7 +67,7 @@ let databaseA: SQLiteDatabase;
 let serviceA: ReturnType<typeof createSyncService>;
 let sessionB: NearbySession;
 let brunoTablet: TabletDeTeste;
-const confirmA = async (password: string) => password === 'senha-da-ana';
+let confirmA: (digits: string) => Promise<boolean>;
 
 beforeEach(async () => {
   air = new FakeAir();
@@ -71,10 +78,11 @@ beforeEach(async () => {
   databaseA = ana.database;
   serviceA = ana.service;
   brunoTablet = bruno.tablet;
+  confirmA = confirmarNo(ana.tablet, '11111');
   sessionB = createNearbySession({
     api: radioB,
     sync: bruno.service,
-    confirmPassword: async (password) => password === 'senha-do-bruno',
+    confirmProfessional: confirmarNo(brunoTablet, '22222'),
     wait: async () => undefined,
   });
 });
@@ -93,7 +101,7 @@ function renderCard({
     <NearbySyncCard
       nearby={radioA}
       service={serviceA}
-      confirmPassword={confirmA}
+      confirmProfessional={confirmA}
       onReceived={onReceived}
       openLocationSettings={openLocationSettings}
       styles={styles}
@@ -117,10 +125,10 @@ async function reachConfirmation(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function confirmBoth(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Sua senha'), 'senha-da-ana');
+  await user.type(screen.getByLabelText('Quatro primeiros dígitos do seu CPF'), '1114');
   await user.press(screen.getByRole('button', { name: 'Confirmar e sincronizar' }));
   await until(() => sessionB.getState().phase === 'confirming');
-  await sessionB.confirm('senha-do-bruno');
+  await sessionB.confirm('5299');
 }
 
 describe('sincronizar com tablet próximo', () => {
@@ -133,7 +141,7 @@ describe('sincronizar com tablet próximo', () => {
     expect(screen.getByText(/Abra esta mesma tela no outro tablet/)).toBeOnTheScreen();
   });
 
-  it('sincroniza com o tablet próximo depois de conferir o código e a senha', async () => {
+  it('sincroniza com o tablet próximo depois de conferir o código e os dígitos do CPF', async () => {
     const user = userEvent.setup();
     const { onReceived } = renderCard();
 
@@ -151,16 +159,16 @@ describe('sincronizar com tablet próximo', () => {
     ).resolves.toEqual([{ nome: 'Ana Souza' }, { nome: 'Bruno Lima' }]);
   });
 
-  it('avisa quando a senha está errada e não conecta', async () => {
+  it('avisa quando os dígitos do CPF estão errados e não conecta', async () => {
     const user = userEvent.setup();
     renderCard();
     await reachConfirmation(user);
 
-    await user.type(screen.getByLabelText('Sua senha'), 'senha-errada');
+    await user.type(screen.getByLabelText('Quatro primeiros dígitos do seu CPF'), '9999');
     await user.press(screen.getByRole('button', { name: 'Confirmar e sincronizar' }));
 
     expect(await error(202)).toBeOnTheScreen();
-    expect(screen.getByText('Senha incorreta (Cód. de Erro: 202)')).toBeOnTheScreen();
+    expect(screen.getByText('Dígitos do CPF incorretos (Cód. de Erro: 202)')).toBeOnTheScreen();
     expect(radioA.accepted.size).toBe(0);
   });
 
@@ -180,7 +188,7 @@ describe('sincronizar com tablet próximo', () => {
     const user = userEvent.setup();
     renderCard();
     await reachConfirmation(user);
-    await user.type(screen.getByLabelText('Sua senha'), 'senha-da-ana');
+    await user.type(screen.getByLabelText('Quatro primeiros dígitos do seu CPF'), '1114');
     await user.press(screen.getByRole('button', { name: 'Confirmar e sincronizar' }));
 
     expect(
@@ -309,7 +317,7 @@ describe('sincronizar com tablet próximo', () => {
         repository: createSyncRepository(async () => brunoTablet.database, brunoTablet.protector),
         batchMaxBytes: 700,
       }),
-      confirmPassword: async (password) => password === 'senha-do-bruno',
+      confirmProfessional: confirmarNo(brunoTablet, '22222'),
       wait: async () => undefined,
     });
     air.dropWhen = (text, from) => from === 'tablet-b' && text.includes('"tipo":"lote","indice":1');
@@ -340,7 +348,7 @@ describe('sincronizar com tablet próximo', () => {
       <NearbySyncCard
         nearby={radioA}
         service={serviceA}
-        confirmPassword={confirmA}
+        confirmProfessional={confirmA}
         styles={styles}
         placeholderColor={Colors.light.placeholder}
       />,

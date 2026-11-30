@@ -16,9 +16,12 @@ import { fileTransport, type PackageTransport } from '@/features/sincronizacao/f
 import type { NearbyApi } from '@/features/sincronizacao/nearby-module';
 import NearbySyncCard from '@/features/sincronizacao/nearby-sync-card';
 import { normalizeTransferCode } from '@/features/sincronizacao/package-crypto';
-import type { ConfirmPassword } from '@/features/sincronizacao/password-confirmation';
+import {
+  CPF_DIGITS,
+  type ConfirmProfessional,
+} from '@/features/sincronizacao/professional-confirmation';
 import { describeSummary, plural } from '@/features/sincronizacao/summary-text';
-import { ActionButton, LabeledInput } from '@/features/sincronizacao/sync-controls';
+import { ActionButton, CpfDigitsInput, LabeledInput } from '@/features/sincronizacao/sync-controls';
 import { createSyncStyles } from '@/features/sincronizacao/sync.styles';
 import type { ImportResult, SyncService } from '@/features/sincronizacao/sync-service';
 import { useTheme } from '@/hooks/use-theme';
@@ -35,7 +38,7 @@ type SyncScreenProps = {
   >;
   /** `null` no Expo Go. */
   nearby: NearbyApi | null;
-  confirmPassword: ConfirmPassword;
+  confirmProfessional: ConfirmProfessional;
   transport?: PackageTransport;
 };
 
@@ -63,11 +66,14 @@ function logFailure(step: string, error: unknown) {
   }
 }
 
-/** Toda troca pede a senha do profissional logado. */
+/**
+ * Toda troca pede os quatro primeiros dígitos do CPF do profissional logado, como a tela
+ * final do exame (#11).
+ */
 export default function SyncScreen({
   service,
   nearby,
-  confirmPassword,
+  confirmProfessional,
   transport = fileTransport,
 }: SyncScreenProps) {
   const router = useRouter();
@@ -82,8 +88,8 @@ export default function SyncScreen({
   const [importState, setImportState] = useState<TaskState<{ lines: string[] }>>({
     status: 'idle',
   });
-  const [exportPassword, setExportPassword] = useState('');
-  const [importPassword, setImportPassword] = useState('');
+  const [exportDigits, setExportDigits] = useState('');
+  const [importDigits, setImportDigits] = useState('');
   const [code, setCode] = useState('');
   const [lastReceivedAt, setLastReceivedAt] = useState<string | null>(null);
 
@@ -101,32 +107,32 @@ export default function SyncScreen({
 
   useEffect(refreshLastReceived, [refreshLastReceived]);
 
-  const email = professional?.email ?? '';
+  const professionalId = professional?.id ?? 0;
   const confirmForSession = useCallback(
-    (password: string) => confirmPassword(email, password),
-    [confirmPassword, email],
+    (digits: string) => confirmProfessional(professionalId, digits),
+    [confirmProfessional, professionalId],
   );
 
   if (!professional) return null;
 
-  /** Código de erro, ou `null` se a senha confere. */
-  async function checkPassword(password: string): Promise<SyncErrorCode | null> {
-    if (password.length === 0) return 401;
+  /** Código de erro, ou `null` se os dígitos conferem. */
+  async function checkDigits(digits: string): Promise<SyncErrorCode | null> {
+    if (digits.length !== CPF_DIGITS) return 401;
     try {
-      return (await confirmForSession(password)) ? null : 402;
+      return (await confirmForSession(digits)) ? null : 402;
     } catch (error) {
-      logFailure('conferir a senha', error);
+      logFailure('conferir os dígitos do CPF', error);
       return 405;
     }
   }
 
-  // Cada etapa com o seu código: a senha, gerar o pacote e enviá-lo.
+  // Cada etapa com o seu código: os dígitos do CPF, gerar o pacote e enviá-lo.
   async function handleExport() {
     if (exportState.status === 'working') return;
     setExportState({ status: 'working' });
-    const passwordError = await checkPassword(exportPassword);
-    if (passwordError) {
-      setExportState(failed(passwordError));
+    const digitsError = await checkDigits(exportDigits);
+    if (digitsError) {
+      setExportState(failed(digitsError));
       return;
     }
     let result;
@@ -137,7 +143,7 @@ export default function SyncScreen({
       setExportState(failed(403));
       return;
     }
-    setExportPassword('');
+    setExportDigits('');
     setExportState({ status: 'done', code: result.code, sent: result.sent });
     try {
       await transport.send(result.fileName, result.contents);
@@ -155,9 +161,9 @@ export default function SyncScreen({
     }
     setImportState({ status: 'working' });
 
-    const passwordError = await checkPassword(importPassword);
-    if (passwordError) {
-      setImportState(failed(passwordError));
+    const digitsError = await checkDigits(importDigits);
+    if (digitsError) {
+      setImportState(failed(digitsError));
       return;
     }
     let contents: string | null;
@@ -187,7 +193,7 @@ export default function SyncScreen({
     }
     setImportState({ status: 'done', lines: describeSummary(result.summary) });
     setCode('');
-    setImportPassword('');
+    setImportDigits('');
     refreshLastReceived();
   }
 
@@ -236,7 +242,7 @@ export default function SyncScreen({
             <NearbySyncCard
               nearby={nearby}
               service={service}
-              confirmPassword={confirmForSession}
+              confirmProfessional={confirmForSession}
               onReceived={refreshLastReceived}
               styles={styles}
               placeholderColor={theme.placeholder}
@@ -256,16 +262,12 @@ export default function SyncScreen({
                 Evite aplicativos de mensagem e serviços de nuvem. O pacote é cifrado, mas contém
                 dados dos profissionais e dos pacientes.
               </Text>
-              <LabeledInput
-                label="CONFIRME COM A SUA SENHA"
-                accessibilityLabel="Senha para gerar o pacote"
-                autoCapitalize="none"
-                onChangeText={setExportPassword}
-                placeholder="Senha de acesso ao aplicativo"
+              <CpfDigitsInput
+                accessibilityLabel="Quatro primeiros dígitos do CPF para gerar o pacote"
+                onChangeText={setExportDigits}
                 placeholderColor={theme.placeholder}
-                secureTextEntry
                 styles={styles}
-                value={exportPassword}
+                value={exportDigits}
               />
               <ActionButton
                 label={exporting ? 'Gerando pacote...' : 'Gerar e enviar pacote'}
@@ -305,16 +307,12 @@ export default function SyncScreen({
                 styles={styles}
                 value={code}
               />
-              <LabeledInput
-                label="CONFIRME COM A SUA SENHA"
-                accessibilityLabel="Senha para importar o pacote"
-                autoCapitalize="none"
-                onChangeText={setImportPassword}
-                placeholder="Senha de acesso ao aplicativo"
+              <CpfDigitsInput
+                accessibilityLabel="Quatro primeiros dígitos do CPF para importar o pacote"
+                onChangeText={setImportDigits}
                 placeholderColor={theme.placeholder}
-                secureTextEntry
                 styles={styles}
-                value={importPassword}
+                value={importDigits}
               />
               <ActionButton
                 label={importing ? 'Importando...' : 'Escolher pacote e importar'}

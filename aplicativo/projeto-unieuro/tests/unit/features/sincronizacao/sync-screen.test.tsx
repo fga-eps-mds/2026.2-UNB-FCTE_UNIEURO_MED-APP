@@ -19,7 +19,7 @@ jest.mock('@/db/database', () => ({ getDatabase: jest.fn() }));
 jest.mock('@/db/cpf-runtime', () => ({ cpfProtector: {} }));
 
 const CODE = 'ABCD-EFGH-JK23';
-const SENHA = 'senha-da-ana';
+const DIGITOS = '5299';
 
 const profissional: SessionProfessional = {
   id: 1,
@@ -72,7 +72,7 @@ function createTransport(
   };
 }
 
-const confirmPassword = jest.fn(async (_email: string, password: string) => password === SENHA);
+const confirmProfessional = jest.fn(async (_id: number, digits: string) => digits === DIGITOS);
 
 function renderTela({
   service = createService(),
@@ -85,7 +85,7 @@ function renderTela({
         service={service}
         transport={transport}
         nearby={null}
-        confirmPassword={confirmPassword}
+        confirmProfessional={confirmProfessional}
       />
     </SessionProvider>,
   );
@@ -165,23 +165,29 @@ describe('SyncScreen', () => {
   });
 
   describe('enviar por arquivo', () => {
-    const gerar = async (user: ReturnType<typeof userEvent.setup>, senha?: string) => {
-      if (senha) await user.type(screen.getByLabelText('Senha para gerar o pacote'), senha);
+    const gerar = async (user: ReturnType<typeof userEvent.setup>, digitos?: string) => {
+      if (digitos)
+        await user.type(
+          screen.getByLabelText('Quatro primeiros dígitos do CPF para gerar o pacote'),
+          digitos,
+        );
       await user.press(screen.getByRole('button', { name: 'Gerar e enviar pacote' }));
     };
 
-    it('com a senha certa, gera o pacote, mostra o código e entrega o arquivo ao compartilhamento', async () => {
+    it('com os dígitos do CPF certos, gera o pacote, mostra o código e entrega o arquivo ao compartilhamento', async () => {
       const user = userEvent.setup();
       const { service, transport } = renderTela();
 
-      await gerar(user, SENHA);
+      await gerar(user, DIGITOS);
 
       expect(await screen.findByLabelText(`Código do pacote: ${CODE}`)).toBeOnTheScreen();
       expect(screen.getByText(/3 registros no pacote/)).toBeOnTheScreen();
-      expect(confirmPassword).toHaveBeenCalledWith(profissional.email, SENHA);
+      expect(confirmProfessional).toHaveBeenCalledWith(profissional.id, DIGITOS);
       expect(service.exportPackage).toHaveBeenCalled();
       expect(transport.send).toHaveBeenCalledWith('med-sincronizacao.medsync', 'pacote-cifrado');
-      expect(screen.getByLabelText('Senha para gerar o pacote').props.value).toBe('');
+      expect(
+        screen.getByLabelText('Quatro primeiros dígitos do CPF para gerar o pacote').props.value,
+      ).toBe('');
     });
 
     it('fala em um registro no singular', async () => {
@@ -195,28 +201,56 @@ describe('SyncScreen', () => {
       });
       renderTela({ service });
 
-      await gerar(user, SENHA);
+      await gerar(user, DIGITOS);
 
       expect(await screen.findByText(/^1 registro no pacote/)).toBeOnTheScreen();
     });
 
-    it('sem a senha, não gera nada', async () => {
+    it('sem os dígitos do CPF, não gera nada', async () => {
       const user = userEvent.setup();
       const { service } = renderTela();
 
       await gerar(user);
 
       expect(await screen.findByText(headline(401))).toBeOnTheScreen();
-      expect(screen.getByText('Digite a sua senha para continuar.')).toBeOnTheScreen();
-      expect(confirmPassword).not.toHaveBeenCalled();
+      expect(
+        screen.getByText('Digite os quatro primeiros dígitos do seu CPF para continuar.'),
+      ).toBeOnTheScreen();
+      expect(confirmProfessional).not.toHaveBeenCalled();
       expect(service.exportPackage).not.toHaveBeenCalled();
     });
 
-    it('com a senha errada, não gera nada', async () => {
+    it('com menos de quatro dígitos, não confere nem gera nada', async () => {
+      const user = userEvent.setup();
+      const { service } = renderTela();
+
+      await gerar(user, '529');
+
+      expect(await screen.findByText(headline(401))).toBeOnTheScreen();
+      expect(confirmProfessional).not.toHaveBeenCalled();
+      expect(service.exportPackage).not.toHaveBeenCalled();
+    });
+
+    it('o campo é numérico, esconde os dígitos e fica só com os quatro primeiros', async () => {
+      const user = userEvent.setup();
+      renderTela();
+      const campo = screen.getByLabelText('Quatro primeiros dígitos do CPF para gerar o pacote');
+
+      await user.type(campo, '5a2.9-98');
+
+      expect(campo.props.value).toBe('5299');
+      expect(campo.props).toMatchObject({
+        secureTextEntry: true,
+        keyboardType: 'number-pad',
+        maxLength: 4,
+      });
+    });
+
+    it('com os dígitos do CPF errados, não gera nada', async () => {
       const user = userEvent.setup();
       const { service, transport } = renderTela();
 
-      await gerar(user, 'senha-errada');
+      await gerar(user, '1234');
 
       expect(await screen.findByText(headline(402))).toBeOnTheScreen();
       expect(service.exportPackage).not.toHaveBeenCalled();
@@ -230,7 +264,7 @@ describe('SyncScreen', () => {
       const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
       renderTela({ transport });
 
-      await gerar(user, SENHA);
+      await gerar(user, DIGITOS);
 
       expect(await screen.findByText(headline(404))).toBeOnTheScreen();
       expect(log).toHaveBeenCalledWith('Falha ao enviar o pacote', expect.any(Error));
@@ -244,20 +278,20 @@ describe('SyncScreen', () => {
       const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
       const { transport } = renderTela({ service });
 
-      await gerar(user, SENHA);
+      await gerar(user, DIGITOS);
 
       expect(await screen.findByText(headline(403))).toBeOnTheScreen();
       expect(transport.send).not.toHaveBeenCalled();
       log.mockRestore();
     });
 
-    it('avisa com o código 405 quando a conferência da senha falha', async () => {
+    it('avisa com o código 405 quando a conferência dos dígitos do CPF falha', async () => {
       const user = userEvent.setup();
-      confirmPassword.mockRejectedValueOnce(new Error('banco fechado'));
+      confirmProfessional.mockRejectedValueOnce(new Error('banco fechado'));
       const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
       const { service } = renderTela();
 
-      await gerar(user, SENHA);
+      await gerar(user, DIGITOS);
 
       expect(await screen.findByText(headline(405))).toBeOnTheScreen();
       expect(service.exportPackage).not.toHaveBeenCalled();
@@ -268,10 +302,14 @@ describe('SyncScreen', () => {
   describe('receber arquivo', () => {
     const importar = async (
       user: ReturnType<typeof userEvent.setup>,
-      { code = CODE, senha = SENHA }: { code?: string; senha?: string } = {},
+      { code = CODE, digitos = DIGITOS }: { code?: string; digitos?: string } = {},
     ) => {
       if (code) await user.type(screen.getByLabelText('Código do pacote'), code);
-      if (senha) await user.type(screen.getByLabelText('Senha para importar o pacote'), senha);
+      if (digitos)
+        await user.type(
+          screen.getByLabelText('Quatro primeiros dígitos do CPF para importar o pacote'),
+          digitos,
+        );
       await user.press(screen.getByRole('button', { name: 'Escolher pacote e importar' }));
     };
 
@@ -289,7 +327,7 @@ describe('SyncScreen', () => {
       expect(
         screen.getByText('Recebidos: 1 profissional novo e 2 pacientes novos.'),
       ).toBeOnTheScreen();
-      expect(confirmPassword).toHaveBeenCalledWith(profissional.email, SENHA);
+      expect(confirmProfessional).toHaveBeenCalledWith(profissional.id, DIGITOS);
       expect(transport.receive).toHaveBeenCalled();
       expect(service.importPackage).toHaveBeenCalledWith('pacote-recebido', CODE);
       expect(
@@ -308,11 +346,11 @@ describe('SyncScreen', () => {
       expect(transport.receive).not.toHaveBeenCalled();
     });
 
-    it('com a senha errada, não abre o seletor de arquivos', async () => {
+    it('com os dígitos do CPF errados, não abre o seletor de arquivos', async () => {
       const user = userEvent.setup();
       const { transport } = renderTela();
 
-      await importar(user, { senha: 'senha-errada' });
+      await importar(user, { digitos: '1234' });
 
       expect(await screen.findByText(headline(402))).toBeOnTheScreen();
       expect(transport.receive).not.toHaveBeenCalled();

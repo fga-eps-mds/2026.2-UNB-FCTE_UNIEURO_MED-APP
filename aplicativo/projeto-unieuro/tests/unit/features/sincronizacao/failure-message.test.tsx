@@ -7,8 +7,10 @@ describe('FailureMessage', () => {
   it('mostra o título com o código e, embaixo, o que fazer', () => {
     render(<FailureMessage failure={syncFailure(202)} />);
 
-    expect(screen.getByText('Senha incorreta (Cód. de Erro: 202)')).toBeOnTheScreen();
-    expect(screen.getByText('Digite a senha com que você entrou no aplicativo.')).toBeOnTheScreen();
+    expect(screen.getByText('Dígitos do CPF incorretos (Cód. de Erro: 202)')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Digite os quatro primeiros dígitos do CPF de quem entrou no aplicativo.'),
+    ).toBeOnTheScreen();
   });
 
   it('o leitor de tela lê o código por extenso, sem a abreviação', () => {
