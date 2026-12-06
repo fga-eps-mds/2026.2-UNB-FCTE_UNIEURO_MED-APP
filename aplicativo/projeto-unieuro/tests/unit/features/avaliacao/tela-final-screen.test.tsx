@@ -1,6 +1,6 @@
 import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
-import { BackHandler } from 'react-native';
+import { BackHandler, ScrollView } from 'react-native';
 
 import { SessionProvider, type SessionProfessional } from '@/features/auth/session';
 import {
@@ -77,6 +77,15 @@ describe('TelaFinalScreen', () => {
 
     const area = within(screen.UNSAFE_getByType(AreaDoTeclado));
     expect(area.getByLabelText(ROTULO_CPF)).toBeOnTheScreen();
+  });
+
+  it('com o teclado aberto, o campo do CPF e o Confirmar ficam numa área que rola e aceita o toque (#177)', async () => {
+    await pedirConfirmacao();
+
+    const rolagem = screen.UNSAFE_getByType(ScrollView);
+    expect(rolagem.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(within(rolagem).getByLabelText(ROTULO_CPF)).toBeOnTheScreen();
+    expect(within(rolagem).getByRole('button', { name: 'Confirmar' })).toBeOnTheScreen();
   });
 
   it('remove caracteres não numéricos e limita a entrada a quatro dígitos', async () => {

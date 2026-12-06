@@ -1,13 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 import { FeedbackMessage } from '@/features/auth/feedback-message';
@@ -23,12 +15,6 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 
 export const FALHA_AO_REDEFINIR = 'Não foi possível redefinir a senha. Tente de novo.';
-
-// O conteúdo rola.
-const local = StyleSheet.create({
-  dialogo: { maxHeight: '90%', padding: 0 },
-  conteudo: { gap: 16, padding: 32 },
-});
 
 const vazio: RedefinicaoInput = { novaSenha: '', confirmacao: '' };
 
@@ -104,8 +90,10 @@ export function RedefinirSenhaDialog({
     <Modal transparent visible={conta !== null} animationType="fade" onRequestClose={cancelar}>
       <AreaDoTeclado>
         <View style={form.backdrop}>
-          <View style={[form.dialog, local.dialogo]} accessibilityViewIsModal>
-            <ScrollView contentContainerStyle={local.conteudo} keyboardShouldPersistTaps="handled">
+          <View style={[form.dialog, form.dialogRolavel]} accessibilityViewIsModal>
+            <ScrollView
+              contentContainerStyle={form.dialogConteudo}
+              keyboardShouldPersistTaps="handled">
               <Text accessibilityRole="header" style={form.dialogTitle}>
                 Redefinir a senha de {nome}?
               </Text>

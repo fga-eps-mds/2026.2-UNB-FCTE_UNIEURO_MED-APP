@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -87,7 +87,12 @@ export default function TelaFinalScreen({
   return (
     <SafeAreaView style={styles.safeArea}>
       <AreaDoTeclado>
-        <View style={styles.content}>
+        {/* Rola para o campo e o "Confirmar" ficarem alcançáveis com o teclado aberto,
+            na horizontal e com letras maiores (#177). */}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          style={styles.rolagem}>
           <Text accessibilityRole="header" style={styles.title}>
             {AGRADECIMENTO}
           </Text>
@@ -150,7 +155,7 @@ export default function TelaFinalScreen({
               </View>
             </View>
           )}
-        </View>
+        </ScrollView>
       </AreaDoTeclado>
     </SafeAreaView>
   );
@@ -168,9 +173,12 @@ function createStyles(colors: CoresDoPaciente) {
 
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.fundoAcolhedor },
+    rolagem: { flex: 1 },
+    // Cresce até a altura da tela para centralizar; com o teclado aberto, passa dela e rola.
     content: {
-      flex: 1,
+      flexGrow: 1,
       alignSelf: 'center',
+      paddingVertical: 24,
       justifyContent: 'center',
       width: '100%',
       maxWidth: 720,
