@@ -59,27 +59,27 @@ export const loadInterruptedExam = (attendanceId: number, professionalId: number
 export const resumeExam = (attendanceId: number, professionalId: number) =>
   retomarExame(attendanceId, professionalId, interrupcaoRepository);
 
-/** Marca o exame como teste ou material de ensino (#58), confirmado pela senha do profissional. */
+/** Marca o exame como teste ou material de ensino após a confirmação por CPF (#175). */
 export const markExam = (
   attendanceId: number,
   professional: SessionProfessional,
   type: TipoMarcacao | null,
-  password: string,
+  cpfDigits: string,
 ) =>
   marcarExame(
-    { atendimentoId: attendanceId, profissional: professional, tipo: type, senha: password },
+    { atendimentoId: attendanceId, profissional: professional, tipo: type, digitosCpf: cpfDigits },
     markingRepository,
     professionalRepository,
   );
 
-/** Desfaz a marcação do exame (#58), confirmado pela senha do profissional. */
+/** Desfaz a marcação do exame após a confirmação por CPF (#175). */
 export const unmarkExam = (
   attendanceId: number,
   professional: SessionProfessional,
-  password: string,
+  cpfDigits: string,
 ) =>
   desmarcarExame(
-    { atendimentoId: attendanceId, profissional: professional, senha: password },
+    { atendimentoId: attendanceId, profissional: professional, digitosCpf: cpfDigits },
     markingRepository,
     professionalRepository,
   );

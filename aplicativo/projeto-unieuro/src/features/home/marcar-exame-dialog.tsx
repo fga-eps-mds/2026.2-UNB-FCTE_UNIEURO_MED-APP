@@ -22,8 +22,8 @@ type MarcarExameDialogProps = {
   pedido: MarcacaoPedida;
   /** Data e hora do exame, como a linha da lista mostra. */
   quando: string;
-  /** Grava a marcação ou a desfaz. Só devolve `feito` depois de conferir a senha. */
-  onConfirm: (tipo: TipoMarcacao | null, senha: string) => Promise<ResultadoMarcacao>;
+  /** Grava ou desfaz a marcação depois de conferir os dígitos do CPF. */
+  onConfirm: (tipo: TipoMarcacao | null, digitosCpf: string) => Promise<ResultadoMarcacao>;
   onCancel: () => void;
   onDone: () => void;
 };
@@ -65,7 +65,7 @@ function createOpcaoStyles(theme: ThemeColors) {
 
 /**
  * Confirmação da marcação do exame como teste ou material de ensino (#58), e de
- * quando ela é desfeita. Nada é apagado: o diálogo diz isso antes de pedir a senha.
+ * quando ela é desfeita. O diálogo explica o efeito e pede os dígitos do CPF (#175).
  */
 export function MarcarExameDialog({
   visible,
@@ -79,7 +79,7 @@ export function MarcarExameDialog({
   const form = useMemo(() => createAccountFormStyles(theme), [theme]);
   const opcao = useMemo(() => createOpcaoStyles(theme), [theme]);
   const [tipo, setTipo] = useState<TipoMarcacao | null>(null);
-  const [senha, setSenha] = useState('');
+  const [digitosCpf, setDigitosCpf] = useState('');
   const [erro, setErro] = useState<string>();
   const [gravando, setGravando] = useState(false);
   const marcar = pedido.acao === 'marcar';
@@ -87,7 +87,7 @@ export function MarcarExameDialog({
 
   function limpar() {
     setTipo(null);
-    setSenha('');
+    setDigitosCpf('');
     setErro(undefined);
   }
 
@@ -100,7 +100,7 @@ export function MarcarExameDialog({
     if (gravando) return;
     setGravando(true);
     try {
-      const resultado = await onConfirm(marcar ? tipo : null, senha);
+      const resultado = await onConfirm(marcar ? tipo : null, digitosCpf);
       if (!resultado.feito) {
         setErro(resultado.mensagem);
         return;
@@ -157,12 +157,15 @@ export function MarcarExameDialog({
 
           <FormField
             styles={form}
-            label="CONFIRME COM A SUA SENHA"
+            label="QUATRO PRIMEIROS DÍGITOS DO SEU CPF"
             secureTextEntry
-            autoComplete="current-password"
-            value={senha}
+            autoComplete="off"
+            inputMode="numeric"
+            keyboardType="number-pad"
+            maxLength={4}
+            value={digitosCpf}
             onChangeText={(texto) => {
-              setSenha(texto);
+              setDigitosCpf(texto.replace(/\D/g, '').slice(0, 4));
               setErro(undefined);
             }}
             error={erro}

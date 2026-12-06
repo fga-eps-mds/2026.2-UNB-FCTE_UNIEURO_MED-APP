@@ -54,16 +54,16 @@ jest.mock('@/features/avaliacao/composition', () => {
       id: number,
       profissional: SessionProfessional,
       tipo: TipoMarcacao | null,
-      senha: string,
+      digitosCpf: string,
     ) =>
       regra.marcarExame(
-        { atendimentoId: id, profissional, tipo, senha },
+        { atendimentoId: id, profissional, tipo, digitosCpf },
         mockMarcacoes,
         mockProfissionais,
       ),
-    unmarkExam: (id: number, profissional: SessionProfessional, senha: string) =>
+    unmarkExam: (id: number, profissional: SessionProfessional, digitosCpf: string) =>
       regra.desmarcarExame(
-        { atendimentoId: id, profissional, senha },
+        { atendimentoId: id, profissional, digitosCpf },
         mockMarcacoes,
         mockProfissionais,
       ),

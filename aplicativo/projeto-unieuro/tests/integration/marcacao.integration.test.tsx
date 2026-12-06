@@ -9,8 +9,9 @@ import type { SessionProfessional } from '@/features/auth/session';
 import { SessionProvider } from '@/features/auth/session';
 import { formatDateTime } from '@/features/home/patient-detail';
 import {
+  CPF_NAO_CONFERE_DESMARCAR,
+  CPF_NAO_CONFERE_MARCAR,
   EXAME_NAO_ENCONTRADO,
-  SENHA_NAO_CONFERE_MARCAR,
   marcarExame,
   type TipoMarcacao,
 } from '@/features/avaliacao/marcacao';
@@ -18,7 +19,8 @@ import {
 import {
   ANA,
   BRUNO,
-  SENHA_DE_TESTE,
+  CPF_DA_ANA,
+  CPF_DO_BRUNO,
   abrirTabletComAnaEBruno,
   cpfProtector,
   hashDaSenhaDeTeste,
@@ -26,7 +28,7 @@ import {
 } from '../test-support/tablet';
 
 // Marcação do exame como teste ou material de ensino (#58) de ponta a ponta: a tela
-// do paciente, a regra, a senha conferida como no login e o SQLite de verdade.
+// do paciente, a regra, a confirmação por CPF (#175) e o SQLite de verdade.
 
 jest.mock('@/db/cpf-runtime', () => ({ cpfProtector: {} }));
 
@@ -52,16 +54,16 @@ jest.mock('@/features/avaliacao/composition', () => {
       id: number,
       profissional: SessionProfessional,
       tipo: TipoMarcacao | null,
-      senha: string,
+      digitosCpf: string,
     ) =>
       regra.marcarExame(
-        { atendimentoId: id, profissional, tipo, senha },
+        { atendimentoId: id, profissional, tipo, digitosCpf },
         mockMarcacoes,
         mockProfissionais,
       ),
-    unmarkExam: (id: number, profissional: SessionProfessional, senha: string) =>
+    unmarkExam: (id: number, profissional: SessionProfessional, digitosCpf: string) =>
       regra.desmarcarExame(
-        { atendimentoId: id, profissional, senha },
+        { atendimentoId: id, profissional, digitosCpf },
         mockMarcacoes,
         mockProfissionais,
       ),
@@ -82,6 +84,9 @@ const INICIO_DO_CONCLUIDO = '2026-10-05T17:32:00.000Z';
 const QUANDO = formatDateTime(INICIO_DO_CONCLUIDO);
 const MARCAR = `Marcar o exame de ${QUANDO} como teste ou material de ensino`;
 const DESFAZER = `Desfazer a marcação do exame de ${QUANDO}`;
+const ROTULO_CPF = 'QUATRO PRIMEIROS DÍGITOS DO SEU CPF';
+const DIGITOS_DA_ANA = CPF_DA_ANA.slice(0, 4);
+const DIGITOS_DO_BRUNO = CPF_DO_BRUNO.slice(0, 4);
 
 let tablet: TabletComAnaEBruno;
 let ana: SessionProfessional;
@@ -162,20 +167,20 @@ afterEach(async () => {
   await tablet.fechar();
 });
 
-async function marcarPelaTela(senha: string, tipo = 'Teste') {
+async function marcarPelaTela(digitosCpf: string, tipo = 'Teste') {
   const user = userEvent.setup();
   renderPaciente(ana);
   await linhaDoConcluido();
   await user.press(screen.getByRole('button', { name: MARCAR }));
   await user.press(screen.getByRole('radio', { name: tipo }));
-  await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), senha);
+  await user.type(screen.getByLabelText(ROTULO_CPF), digitosCpf);
   await user.press(screen.getByRole('button', { name: 'Marcar exame' }));
   return user;
 }
 
 describe('marcar um exame como teste ou material de ensino (#58)', () => {
   it('Cenário: marcar um exame: continua na lista com a marcação, registrada com o profissional', async () => {
-    await marcarPelaTela(SENHA_DE_TESTE);
+    await marcarPelaTela(DIGITOS_DA_ANA);
 
     expect(await within(await linhaDoConcluido()).findByText('Teste')).toBeOnTheScreen();
     expect(screen.getAllByTestId('exame')).toHaveLength(2);
@@ -186,7 +191,7 @@ describe('marcar um exame como teste ou material de ensino (#58)', () => {
   });
 
   it('Cenário: nada é apagado: o paciente e os exames continuam na tela inicial e no tablet', async () => {
-    await marcarPelaTela(SENHA_DE_TESTE, 'Material de ensino');
+    await marcarPelaTela(DIGITOS_DA_ANA, 'Material de ensino');
     await within(await linhaDoConcluido()).findByText('Material de ensino');
 
     const pacientes = await mockAttendances.listAttendedPatients(ana.id);
@@ -196,10 +201,10 @@ describe('marcar um exame como teste ou material de ensino (#58)', () => {
     ).resolves.toEqual({ n: 2 });
   });
 
-  it('Cenário: senha incorreta: avisa e o exame continua sem marcação', async () => {
-    await marcarPelaTela('senha-errada');
+  it('Cenário: dígitos do CPF de outro médico não confirmam a marcação', async () => {
+    await marcarPelaTela(DIGITOS_DO_BRUNO);
 
-    expect(await screen.findByText(SENHA_NAO_CONFERE_MARCAR)).toBeOnTheScreen();
+    expect(await screen.findByText(CPF_NAO_CONFERE_MARCAR)).toBeOnTheScreen();
     await expect(exame(concluido)).resolves.toMatchObject({ marcacao: null });
     await expect(historico()).resolves.toEqual([]);
   });
@@ -217,12 +222,23 @@ describe('marcar um exame como teste ou material de ensino (#58)', () => {
     await expect(exame(concluido)).resolves.toMatchObject({ marcacao: null });
   });
 
-  it('desfaz a marcação com a senha, e o histórico guarda quem marcou e quem desfez', async () => {
-    const user = await marcarPelaTela(SENHA_DE_TESTE);
+  it('desfaz a marcação só com os dígitos do CPF do profissional e registra a ação', async () => {
+    const user = await marcarPelaTela(DIGITOS_DA_ANA);
     await within(await linhaDoConcluido()).findByText('Teste');
 
     await user.press(screen.getByRole('button', { name: DESFAZER }));
-    await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), SENHA_DE_TESTE);
+    const campo = screen.getByLabelText(ROTULO_CPF);
+    await user.type(campo, DIGITOS_DO_BRUNO);
+    await user.press(screen.getAllByRole('button', { name: 'Desfazer marcação' }).at(-1)!);
+
+    expect(await screen.findByText(CPF_NAO_CONFERE_DESMARCAR)).toBeOnTheScreen();
+    await expect(exame(concluido)).resolves.toMatchObject({ marcacao: 'teste' });
+    await expect(historico()).resolves.toEqual([
+      { acao: 'marcar', tipo: 'teste', id_profissional: ana.id },
+    ]);
+
+    await user.clear(campo);
+    await user.type(campo, DIGITOS_DA_ANA);
     await user.press(screen.getAllByRole('button', { name: 'Desfazer marcação' }).at(-1)!);
 
     await screen.findByRole('button', { name: MARCAR });
@@ -242,7 +258,12 @@ describe('marcar um exame como teste ou material de ensino (#58)', () => {
 
     await expect(
       marcarExame(
-        { atendimentoId: concluido, profissional: bruno, tipo: 'teste', senha: SENHA_DE_TESTE },
+        {
+          atendimentoId: concluido,
+          profissional: bruno,
+          tipo: 'teste',
+          digitosCpf: DIGITOS_DO_BRUNO,
+        },
         mockMarcacoes,
         tablet.repository,
       ),
