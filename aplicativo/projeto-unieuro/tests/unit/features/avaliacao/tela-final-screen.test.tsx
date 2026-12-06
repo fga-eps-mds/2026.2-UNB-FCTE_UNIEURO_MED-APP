@@ -1,4 +1,4 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import { BackHandler } from 'react-native';
 
@@ -15,6 +15,7 @@ import TelaFinalScreen, {
   FALHA_NA_CONFERENCIA,
   ORIENTACAO,
 } from '@/features/avaliacao/tela-final-screen';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 const ROTULO_CPF = 'Quatro primeiros dígitos do CPF';
 const CPF_PROTEGIDO = '11144477735';
@@ -69,6 +70,13 @@ describe('TelaFinalScreen', () => {
     expect(campo).toHaveProp('secureTextEntry', true);
     expect(screen.queryByText(/senha/i)).toBeNull();
     expect(useRouter().dismissTo).not.toHaveBeenCalled();
+  });
+
+  it('mantém o campo do CPF dentro da área que se afasta do teclado (#177)', async () => {
+    await pedirConfirmacao();
+
+    const area = within(screen.UNSAFE_getByType(AreaDoTeclado));
+    expect(area.getByLabelText(ROTULO_CPF)).toBeOnTheScreen();
   });
 
   it('remove caracteres não numéricos e limita a entrada a quatro dígitos', async () => {

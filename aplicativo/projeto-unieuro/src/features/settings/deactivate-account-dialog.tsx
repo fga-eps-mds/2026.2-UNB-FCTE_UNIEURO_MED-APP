@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 import { deactivateAccount, type AccountRepository } from '@/features/auth/account';
 import { createAccountFormStyles } from '@/features/settings/account-form.styles';
@@ -57,54 +58,56 @@ export function DeactivateAccountDialog({
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={cancel}>
-      <View style={form.backdrop}>
-        <View style={form.dialog} accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={form.dialogTitle}>
-            Desativar a sua conta?
-          </Text>
-          <Text style={form.dialogText}>
-            Você não vai mais conseguir entrar com esta conta neste tablet. Os exames que você
-            aplicou continuam salvos para a pesquisa.
-          </Text>
-          <FormField
-            styles={form}
-            label="CONFIRME COM A SUA SENHA"
-            secureTextEntry
-            autoComplete="current-password"
-            value={password}
-            onChangeText={setPassword}
-            error={error}
-          />
-          <Text style={form.hint}>
-            A desativação fica registrada com data e horário. Para voltar a usar a conta, fale com o
-            responsável pela pesquisa.
-          </Text>
-          <View style={form.actions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={cancel}
-              style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
-              <Text style={form.secondaryButtonText}>Cancelar</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Desativar conta"
-              accessibilityState={{ busy: submitting, disabled: submitting }}
-              disabled={submitting}
-              onPress={confirm}
-              style={({ pressed }) => [
-                form.dangerButton,
-                (pressed || submitting) && form.disabled,
-              ]}>
-              {submitting ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={form.dangerButtonText}>Desativar conta</Text>
-              )}
-            </Pressable>
+      <AreaDoTeclado>
+        <View style={form.backdrop}>
+          <View style={form.dialog} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={form.dialogTitle}>
+              Desativar a sua conta?
+            </Text>
+            <Text style={form.dialogText}>
+              Você não vai mais conseguir entrar com esta conta neste tablet. Os exames que você
+              aplicou continuam salvos para a pesquisa.
+            </Text>
+            <FormField
+              styles={form}
+              label="CONFIRME COM A SUA SENHA"
+              secureTextEntry
+              autoComplete="current-password"
+              value={password}
+              onChangeText={setPassword}
+              error={error}
+            />
+            <Text style={form.hint}>
+              A desativação fica registrada com data e horário. Para voltar a usar a conta, fale com
+              o responsável pela pesquisa.
+            </Text>
+            <View style={form.actions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={cancel}
+                style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
+                <Text style={form.secondaryButtonText}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Desativar conta"
+                accessibilityState={{ busy: submitting, disabled: submitting }}
+                disabled={submitting}
+                onPress={confirm}
+                style={({ pressed }) => [
+                  form.dangerButton,
+                  (pressed || submitting) && form.disabled,
+                ]}>
+                {submitting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={form.dangerButtonText}>Desativar conta</Text>
+                )}
+              </Pressable>
+            </View>
           </View>
         </View>
-      </View>
+      </AreaDoTeclado>
     </Modal>
   );
 }

@@ -4,12 +4,14 @@ import {
   screen,
   userEvent,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import LoginScreen from '@/features/auth/login-screen';
 import { SessionProvider, useSession } from '@/features/auth/session';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 // A tela guarda o profissional na sessão; cada teste renderiza com uma sessão nova.
 const render = (ui: ReactElement) => renderBase(ui, { wrapper: SessionProvider });
@@ -33,6 +35,14 @@ describe('LoginScreen', () => {
 
     expect(screen.getByLabelText('E-MAIL')).toBeOnTheScreen();
     expect(screen.getByLabelText('SENHA')).toBeOnTheScreen();
+  });
+
+  it('mantém os campos dentro da área que se afasta do teclado (#177)', () => {
+    render(<LoginScreen />);
+
+    const area = within(screen.UNSAFE_getByType(AreaDoTeclado));
+    expect(area.getByLabelText('E-MAIL')).toBeOnTheScreen();
+    expect(area.getByLabelText('SENHA')).toBeOnTheScreen();
   });
 
   it('associa cada campo ao seu rótulo visível', () => {

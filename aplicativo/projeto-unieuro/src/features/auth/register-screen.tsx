@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -11,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -214,9 +213,7 @@ export default function RegisterScreen({ repository }: RegisterScreenProps) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AreaDoTeclado>
         <ScrollView
           onLayout={({ nativeEvent }) => {
             const { width: measuredWidth, height: measuredHeight } = nativeEvent.layout;
@@ -344,7 +341,7 @@ export default function RegisterScreen({ repository }: RegisterScreenProps) {
             </Pressable>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AreaDoTeclado>
       {showSuccessToast && (
         <View pointerEvents="none" style={styles.successToastPosition} testID="success-toast">
           <View style={styles.successToastBody}>

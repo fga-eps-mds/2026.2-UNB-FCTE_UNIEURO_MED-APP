@@ -7,6 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -143,166 +144,168 @@ export default function EditAccountScreen({ repository }: EditAccountScreenProps
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, isWide && styles.contentWide]}
-        keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={styles.title}>
-          Editar meus dados
-        </Text>
-        <Text style={form.subtitle}>
-          As mudanças valem para os próximos exames. Os exames já aplicados continuam com o seu
-          registro.
-        </Text>
+      <AreaDoTeclado>
+        <ScrollView
+          contentContainerStyle={[styles.content, isWide && styles.contentWide]}
+          keyboardShouldPersistTaps="handled">
+          <Text accessibilityRole="header" style={styles.title}>
+            Editar meus dados
+          </Text>
+          <Text style={form.subtitle}>
+            As mudanças valem para os próximos exames. Os exames já aplicados continuam com o seu
+            registro.
+          </Text>
 
-        <View style={styles.grid}>
-          <View style={styles.card}>
-            <Text accessibilityRole="header" style={styles.cardTitle}>
-              Dados do cadastro
-            </Text>
-            <FormField
-              styles={form}
-              label="NOME COMPLETO"
-              autoCapitalize="words"
-              autoComplete="name"
-              maxLength={MAX_NAME_LENGTH}
-              value={profile.name}
-              onChangeText={editProfile('name')}
-              error={profileErrors.name}
-            />
-            <FormField
-              styles={form}
-              label="E-MAIL"
-              autoComplete="email"
-              keyboardType="email-address"
-              value={profile.email}
-              onChangeText={editProfile('email')}
-              error={profileErrors.email}
-            />
-            <View style={form.row}>
+          <View style={styles.grid}>
+            <View style={styles.card}>
+              <Text accessibilityRole="header" style={styles.cardTitle}>
+                Dados do cadastro
+              </Text>
               <FormField
                 styles={form}
-                label="CRM"
-                containerStyle={form.rowItem}
-                keyboardType="numeric"
-                maxLength={10}
-                value={profile.crmNumber}
-                onChangeText={editProfile('crmNumber')}
-                error={profileErrors.crmNumber}
+                label="NOME COMPLETO"
+                autoCapitalize="words"
+                autoComplete="name"
+                maxLength={MAX_NAME_LENGTH}
+                value={profile.name}
+                onChangeText={editProfile('name')}
+                error={profileErrors.name}
               />
               <FormField
                 styles={form}
-                label="UF DO CRM"
-                containerStyle={form.rowItem}
-                autoCapitalize="characters"
-                maxLength={2}
-                value={profile.crmState}
-                onChangeText={editProfile('crmState')}
-                error={profileErrors.crmState}
+                label="E-MAIL"
+                autoComplete="email"
+                keyboardType="email-address"
+                value={profile.email}
+                onChangeText={editProfile('email')}
+                error={profileErrors.email}
               />
-            </View>
-            <View style={form.field}>
-              <Text style={form.label}>CPF</Text>
-              <View
-                style={form.lockedInput}
-                accessible
-                accessibilityLabel="CPF não pode ser alterado">
-                <Text style={form.lockedText}>000.000.000-00</Text>
-                <Text style={form.lockedHint}>Não pode ser alterado</Text>
+              <View style={form.row}>
+                <FormField
+                  styles={form}
+                  label="CRM"
+                  containerStyle={form.rowItem}
+                  keyboardType="numeric"
+                  maxLength={10}
+                  value={profile.crmNumber}
+                  onChangeText={editProfile('crmNumber')}
+                  error={profileErrors.crmNumber}
+                />
+                <FormField
+                  styles={form}
+                  label="UF DO CRM"
+                  containerStyle={form.rowItem}
+                  autoCapitalize="characters"
+                  maxLength={2}
+                  value={profile.crmState}
+                  onChangeText={editProfile('crmState')}
+                  error={profileErrors.crmState}
+                />
               </View>
+              <View style={form.field}>
+                <Text style={form.label}>CPF</Text>
+                <View
+                  style={form.lockedInput}
+                  accessible
+                  accessibilityLabel="CPF não pode ser alterado">
+                  <Text style={form.lockedText}>000.000.000-00</Text>
+                  <Text style={form.lockedHint}>Não pode ser alterado</Text>
+                </View>
+              </View>
+              <View style={form.actions}>
+                <FormField
+                  styles={form}
+                  label="CONFIRME COM A SUA SENHA ATUAL"
+                  containerStyle={form.rowItem}
+                  secureTextEntry
+                  autoComplete="current-password"
+                  value={profilePassword}
+                  onChangeText={setProfilePassword}
+                  error={profileErrors.currentPassword}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.back()}
+                  style={({ pressed }) => [form.secondaryButton, pressed && styles.pressed]}>
+                  <Text style={form.secondaryButtonText}>Cancelar</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Salvar"
+                  accessibilityState={{ busy: savingProfile, disabled: savingProfile }}
+                  disabled={savingProfile}
+                  onPress={saveProfile}
+                  style={({ pressed }) => [
+                    form.primaryButton,
+                    (pressed || savingProfile) && styles.pressed,
+                  ]}>
+                  {savingProfile ? (
+                    <ActivityIndicator color={theme.onPrimary} />
+                  ) : (
+                    <Text style={form.primaryButtonText}>Salvar</Text>
+                  )}
+                </Pressable>
+              </View>
+              <Text style={form.hint}>
+                Se o e-mail ou o CRM já forem de outra conta do tablet, nada é alterado.
+              </Text>
+              {profileFeedback && <FeedbackMessage {...profileFeedback} />}
             </View>
-            <View style={form.actions}>
+
+            <View style={styles.card}>
+              <Text accessibilityRole="header" style={styles.cardTitle}>
+                Trocar a senha
+              </Text>
               <FormField
                 styles={form}
-                label="CONFIRME COM A SUA SENHA ATUAL"
-                containerStyle={form.rowItem}
+                label="SENHA ATUAL"
                 secureTextEntry
                 autoComplete="current-password"
-                value={profilePassword}
-                onChangeText={setProfilePassword}
-                error={profileErrors.currentPassword}
+                value={passwordChange.currentPassword}
+                onChangeText={editPassword('currentPassword')}
+                error={passwordErrors.currentPassword}
               />
+              <FormField
+                styles={form}
+                label="NOVA SENHA"
+                secureTextEntry
+                autoComplete="new-password"
+                value={passwordChange.newPassword}
+                onChangeText={editPassword('newPassword')}
+                error={passwordErrors.newPassword}
+              />
+              <FormField
+                styles={form}
+                label="CONFIRMAR NOVA SENHA"
+                secureTextEntry
+                autoComplete="new-password"
+                value={passwordChange.confirmation}
+                onChangeText={editPassword('confirmation')}
+                error={passwordErrors.confirmation}
+              />
+              <Text style={form.hint}>A nova senha segue as mesmas regras do cadastro.</Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.back()}
-                style={({ pressed }) => [form.secondaryButton, pressed && styles.pressed]}>
-                <Text style={form.secondaryButtonText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Salvar"
-                accessibilityState={{ busy: savingProfile, disabled: savingProfile }}
-                disabled={savingProfile}
-                onPress={saveProfile}
+                accessibilityLabel="Trocar senha"
+                accessibilityState={{ busy: savingPassword, disabled: savingPassword }}
+                disabled={savingPassword}
+                onPress={savePassword}
                 style={({ pressed }) => [
                   form.primaryButton,
-                  (pressed || savingProfile) && styles.pressed,
+                  form.standaloneButton,
+                  (pressed || savingPassword) && styles.pressed,
                 ]}>
-                {savingProfile ? (
+                {savingPassword ? (
                   <ActivityIndicator color={theme.onPrimary} />
                 ) : (
-                  <Text style={form.primaryButtonText}>Salvar</Text>
+                  <Text style={form.primaryButtonText}>Trocar senha</Text>
                 )}
               </Pressable>
+              {passwordFeedback && <FeedbackMessage {...passwordFeedback} />}
             </View>
-            <Text style={form.hint}>
-              Se o e-mail ou o CRM já forem de outra conta do tablet, nada é alterado.
-            </Text>
-            {profileFeedback && <FeedbackMessage {...profileFeedback} />}
           </View>
-
-          <View style={styles.card}>
-            <Text accessibilityRole="header" style={styles.cardTitle}>
-              Trocar a senha
-            </Text>
-            <FormField
-              styles={form}
-              label="SENHA ATUAL"
-              secureTextEntry
-              autoComplete="current-password"
-              value={passwordChange.currentPassword}
-              onChangeText={editPassword('currentPassword')}
-              error={passwordErrors.currentPassword}
-            />
-            <FormField
-              styles={form}
-              label="NOVA SENHA"
-              secureTextEntry
-              autoComplete="new-password"
-              value={passwordChange.newPassword}
-              onChangeText={editPassword('newPassword')}
-              error={passwordErrors.newPassword}
-            />
-            <FormField
-              styles={form}
-              label="CONFIRMAR NOVA SENHA"
-              secureTextEntry
-              autoComplete="new-password"
-              value={passwordChange.confirmation}
-              onChangeText={editPassword('confirmation')}
-              error={passwordErrors.confirmation}
-            />
-            <Text style={form.hint}>A nova senha segue as mesmas regras do cadastro.</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Trocar senha"
-              accessibilityState={{ busy: savingPassword, disabled: savingPassword }}
-              disabled={savingPassword}
-              onPress={savePassword}
-              style={({ pressed }) => [
-                form.primaryButton,
-                form.standaloneButton,
-                (pressed || savingPassword) && styles.pressed,
-              ]}>
-              {savingPassword ? (
-                <ActivityIndicator color={theme.onPrimary} />
-              ) : (
-                <Text style={form.primaryButtonText}>Trocar senha</Text>
-              )}
-            </Pressable>
-            {passwordFeedback && <FeedbackMessage {...passwordFeedback} />}
-          </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

@@ -9,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackMessage } from '@/features/auth/feedback-message';
@@ -119,118 +120,120 @@ export default function NovoSuperusuarioScreen({ repository }: NovoSuperusuarioS
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, isWide && styles.contentWide]}
-        keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={styles.title}>
-          Novo superusuário
-        </Text>
-        <Text style={form.subtitle}>
-          Cadastre outro responsável pela pesquisa. A nova conta vê os exames de todos e gerencia as
-          contas deste tablet. Os médicos continuam se cadastrando pela tela de cadastro.
-        </Text>
+      <AreaDoTeclado>
+        <ScrollView
+          contentContainerStyle={[styles.content, isWide && styles.contentWide]}
+          keyboardShouldPersistTaps="handled">
+          <Text accessibilityRole="header" style={styles.title}>
+            Novo superusuário
+          </Text>
+          <Text style={form.subtitle}>
+            Cadastre outro responsável pela pesquisa. A nova conta vê os exames de todos e gerencia
+            as contas deste tablet. Os médicos continuam se cadastrando pela tela de cadastro.
+          </Text>
 
-        <View style={styles.card}>
-          <FormField
-            styles={form}
-            label="NOME COMPLETO"
-            autoCapitalize="words"
-            autoComplete="name"
-            maxLength={MAX_NAME_LENGTH}
-            value={valores.name}
-            onChangeText={editar('name')}
-            error={erros.name}
-          />
-          <FormField
-            styles={form}
-            label="E-MAIL"
-            autoComplete="email"
-            keyboardType="email-address"
-            value={valores.email}
-            onChangeText={editar('email')}
-            error={erros.email}
-          />
-          <View style={form.row}>
+          <View style={styles.card}>
             <FormField
               styles={form}
-              label="CRM"
-              containerStyle={form.rowItem}
-              placeholder="12345/DF"
-              autoCapitalize="characters"
-              autoComplete="off"
-              maxLength={20}
-              value={valores.crm}
-              onChangeText={editar('crm')}
-              error={erros.crm}
+              label="NOME COMPLETO"
+              autoCapitalize="words"
+              autoComplete="name"
+              maxLength={MAX_NAME_LENGTH}
+              value={valores.name}
+              onChangeText={editar('name')}
+              error={erros.name}
             />
             <FormField
               styles={form}
-              label="CPF"
-              containerStyle={form.rowItem}
-              placeholder="000.000.000-00"
-              keyboardType="numeric"
-              autoComplete="off"
-              maxLength={14}
-              value={valores.cpf}
-              onChangeText={editar('cpf', formatCpfInput)}
-              error={erros.cpf}
+              label="E-MAIL"
+              autoComplete="email"
+              keyboardType="email-address"
+              value={valores.email}
+              onChangeText={editar('email')}
+              error={erros.email}
             />
+            <View style={form.row}>
+              <FormField
+                styles={form}
+                label="CRM"
+                containerStyle={form.rowItem}
+                placeholder="12345/DF"
+                autoCapitalize="characters"
+                autoComplete="off"
+                maxLength={20}
+                value={valores.crm}
+                onChangeText={editar('crm')}
+                error={erros.crm}
+              />
+              <FormField
+                styles={form}
+                label="CPF"
+                containerStyle={form.rowItem}
+                placeholder="000.000.000-00"
+                keyboardType="numeric"
+                autoComplete="off"
+                maxLength={14}
+                value={valores.cpf}
+                onChangeText={editar('cpf', formatCpfInput)}
+                error={erros.cpf}
+              />
+            </View>
+            <View style={form.row}>
+              <FormField
+                styles={form}
+                label="SENHA"
+                containerStyle={form.rowItem}
+                secureTextEntry
+                autoComplete="new-password"
+                value={valores.password}
+                onChangeText={editar('password')}
+                error={erros.password}
+              />
+              <FormField
+                styles={form}
+                label="CONFIRMAR SENHA"
+                containerStyle={form.rowItem}
+                secureTextEntry
+                autoComplete="new-password"
+                value={valores.passwordConfirmation}
+                onChangeText={editar('passwordConfirmation')}
+                error={erros.passwordConfirmation}
+              />
+            </View>
+            <Text style={form.hint}>Combine a senha com quem vai usar a conta.</Text>
+            <View style={form.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: enviando }}
+                disabled={enviando}
+                onPress={() => router.back()}
+                style={({ pressed }) => [
+                  form.secondaryButton,
+                  (pressed || enviando) && styles.pressed,
+                ]}>
+                <Text style={form.secondaryButtonText}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Criar superusuário"
+                accessibilityState={{ busy: enviando, disabled: enviando }}
+                disabled={enviando}
+                onPress={criar}
+                style={({ pressed }) => [
+                  form.primaryButton,
+                  (pressed || enviando) && styles.pressed,
+                ]}>
+                {enviando ? (
+                  <ActivityIndicator color={theme.onPrimary} />
+                ) : (
+                  <Text style={form.primaryButtonText}>Criar superusuário</Text>
+                )}
+              </Pressable>
+            </View>
+            {aviso && <FeedbackMessage {...aviso} />}
           </View>
-          <View style={form.row}>
-            <FormField
-              styles={form}
-              label="SENHA"
-              containerStyle={form.rowItem}
-              secureTextEntry
-              autoComplete="new-password"
-              value={valores.password}
-              onChangeText={editar('password')}
-              error={erros.password}
-            />
-            <FormField
-              styles={form}
-              label="CONFIRMAR SENHA"
-              containerStyle={form.rowItem}
-              secureTextEntry
-              autoComplete="new-password"
-              value={valores.passwordConfirmation}
-              onChangeText={editar('passwordConfirmation')}
-              error={erros.passwordConfirmation}
-            />
-          </View>
-          <Text style={form.hint}>Combine a senha com quem vai usar a conta.</Text>
-          <View style={form.actions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: enviando }}
-              disabled={enviando}
-              onPress={() => router.back()}
-              style={({ pressed }) => [
-                form.secondaryButton,
-                (pressed || enviando) && styles.pressed,
-              ]}>
-              <Text style={form.secondaryButtonText}>Cancelar</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Criar superusuário"
-              accessibilityState={{ busy: enviando, disabled: enviando }}
-              disabled={enviando}
-              onPress={criar}
-              style={({ pressed }) => [
-                form.primaryButton,
-                (pressed || enviando) && styles.pressed,
-              ]}>
-              {enviando ? (
-                <ActivityIndicator color={theme.onPrimary} />
-              ) : (
-                <Text style={form.primaryButtonText}>Criar superusuário</Text>
-              )}
-            </Pressable>
-          </View>
-          {aviso && <FeedbackMessage {...aviso} />}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

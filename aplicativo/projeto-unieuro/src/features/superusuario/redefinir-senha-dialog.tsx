@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 import { FeedbackMessage } from '@/features/auth/feedback-message';
 import { createAccountFormStyles } from '@/features/settings/account-form.styles';
@@ -101,67 +102,69 @@ export function RedefinirSenhaDialog({
 
   return (
     <Modal transparent visible={conta !== null} animationType="fade" onRequestClose={cancelar}>
-      <View style={form.backdrop}>
-        <View style={[form.dialog, local.dialogo]} accessibilityViewIsModal>
-          <ScrollView contentContainerStyle={local.conteudo} keyboardShouldPersistTaps="handled">
-            <Text accessibilityRole="header" style={form.dialogTitle}>
-              Redefinir a senha de {nome}?
-            </Text>
-            <Text style={form.dialogText}>
-              Use quando a senha for esquecida. Combine a nova senha com quem usa a conta: ela já
-              vale no próximo acesso.
-            </Text>
-            <FormField
-              styles={form}
-              label="NOVA SENHA"
-              secureTextEntry
-              autoComplete="new-password"
-              value={valores.novaSenha}
-              onChangeText={editar('novaSenha')}
-              error={erros.novaSenha}
-            />
-            <FormField
-              styles={form}
-              label="CONFIRMAR NOVA SENHA"
-              secureTextEntry
-              autoComplete="new-password"
-              value={valores.confirmacao}
-              onChangeText={editar('confirmacao')}
-              error={erros.confirmacao}
-            />
-            {erros.geral && <FeedbackMessage kind="error" message={erros.geral} />}
-            <View style={form.actions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: enviando }}
-                disabled={enviando}
-                onPress={cancelar}
-                style={({ pressed }) => [
-                  form.secondaryButton,
-                  (pressed || enviando) && form.disabled,
-                ]}>
-                <Text style={form.secondaryButtonText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Salvar nova senha"
-                accessibilityState={{ busy: enviando, disabled: enviando }}
-                disabled={enviando}
-                onPress={confirmar}
-                style={({ pressed }) => [
-                  form.primaryButton,
-                  (pressed || enviando) && form.disabled,
-                ]}>
-                {enviando ? (
-                  <ActivityIndicator color={theme.onPrimary} />
-                ) : (
-                  <Text style={form.primaryButtonText}>Salvar nova senha</Text>
-                )}
-              </Pressable>
-            </View>
-          </ScrollView>
+      <AreaDoTeclado>
+        <View style={form.backdrop}>
+          <View style={[form.dialog, local.dialogo]} accessibilityViewIsModal>
+            <ScrollView contentContainerStyle={local.conteudo} keyboardShouldPersistTaps="handled">
+              <Text accessibilityRole="header" style={form.dialogTitle}>
+                Redefinir a senha de {nome}?
+              </Text>
+              <Text style={form.dialogText}>
+                Use quando a senha for esquecida. Combine a nova senha com quem usa a conta: ela já
+                vale no próximo acesso.
+              </Text>
+              <FormField
+                styles={form}
+                label="NOVA SENHA"
+                secureTextEntry
+                autoComplete="new-password"
+                value={valores.novaSenha}
+                onChangeText={editar('novaSenha')}
+                error={erros.novaSenha}
+              />
+              <FormField
+                styles={form}
+                label="CONFIRMAR NOVA SENHA"
+                secureTextEntry
+                autoComplete="new-password"
+                value={valores.confirmacao}
+                onChangeText={editar('confirmacao')}
+                error={erros.confirmacao}
+              />
+              {erros.geral && <FeedbackMessage kind="error" message={erros.geral} />}
+              <View style={form.actions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: enviando }}
+                  disabled={enviando}
+                  onPress={cancelar}
+                  style={({ pressed }) => [
+                    form.secondaryButton,
+                    (pressed || enviando) && form.disabled,
+                  ]}>
+                  <Text style={form.secondaryButtonText}>Cancelar</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Salvar nova senha"
+                  accessibilityState={{ busy: enviando, disabled: enviando }}
+                  disabled={enviando}
+                  onPress={confirmar}
+                  style={({ pressed }) => [
+                    form.primaryButton,
+                    (pressed || enviando) && form.disabled,
+                  ]}>
+                  {enviando ? (
+                    <ActivityIndicator color={theme.onPrimary} />
+                  ) : (
+                    <Text style={form.primaryButtonText}>Salvar nova senha</Text>
+                  )}
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
         </View>
-      </View>
+      </AreaDoTeclado>
     </Modal>
   );
 }
