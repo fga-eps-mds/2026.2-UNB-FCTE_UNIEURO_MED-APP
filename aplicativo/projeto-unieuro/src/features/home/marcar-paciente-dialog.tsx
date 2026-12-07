@@ -11,10 +11,10 @@ import {
 import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 import { BrandPalette, FontFamilies, type ThemeColors } from '@/constants/theme';
+import { DIGITOS_VAZIOS } from '@/features/avaliacao/confirmacao-profissional';
 import {
   ESCOLHA_O_TIPO,
   ROTULO_MARCACAO,
-  SENHA_VAZIA,
   TIPOS_MARCACAO,
   type ResultadoMarcacao,
   type TipoMarcacao,
@@ -39,8 +39,8 @@ type MarcarPacienteDialogProps = {
   pedido: MarcacaoPacientePedida;
   /** Nome do paciente exibido no texto de confirmação. */
   paciente: string;
-  /** Grava a marcação ou a desfaz. Só devolve `feito` depois de conferir a senha. */
-  onConfirm: (tipo: TipoMarcacao | null, senha: string) => Promise<ResultadoMarcacao>;
+  /** Grava ou desfaz a marcação depois de conferir os dígitos do CPF. */
+  onConfirm: (tipo: TipoMarcacao | null, digitosCpf: string) => Promise<ResultadoMarcacao>;
   onCancel: () => void;
   /**
    * A marcação do paciente já tinha mudado (outro pedido marcou ou desfez antes). O
@@ -104,7 +104,7 @@ export function MarcarPacienteDialog({
   const form = useMemo(() => createAccountFormStyles(theme), [theme]);
   const opcao = useMemo(() => createOpcaoStyles(theme), [theme]);
   const [tipo, setTipo] = useState<TipoMarcacao | null>(null);
-  const [senha, setSenha] = useState('');
+  const [digitosCpf, setDigitosCpf] = useState('');
   const [erro, setErro] = useState<string>();
   const [gravando, setGravando] = useState(false);
 
@@ -114,7 +114,7 @@ export function MarcarPacienteDialog({
   /** Restaura o estado interno ao fechar ou concluir a confirmação. */
   function limpar() {
     setTipo(null);
-    setSenha('');
+    setDigitosCpf('');
     setErro(undefined);
   }
 
@@ -125,21 +125,21 @@ export function MarcarPacienteDialog({
     onCancel();
   }
 
-  /** Valida tipo/senha e delega a gravação transacional para a regra de negócio. */
+  /** Valida o tipo e os dígitos do CPF e delega a gravação transacional para a regra de negócio. */
   async function confirmar() {
     if (gravando) return;
     if (marcar && tipo === null) {
       setErro(ESCOLHA_O_TIPO);
       return;
     }
-    if (senha.length === 0) {
-      setErro(SENHA_VAZIA);
+    if (digitosCpf.length === 0) {
+      setErro(DIGITOS_VAZIOS);
       return;
     }
     setGravando(true);
     setErro(undefined);
     try {
-      const resultado = await onConfirm(marcar ? tipo : null, senha);
+      const resultado = await onConfirm(marcar ? tipo : null, digitosCpf);
       if (!resultado.feito) {
         if (resultado.desatualizado) {
           limpar();
@@ -212,15 +212,18 @@ export function MarcarPacienteDialog({
                 </View>
               )}
 
-              {/* Confirmação pela própria senha do médico antes de gravar a marcação. */}
+              {/* Confirmação pelos 4 primeiros dígitos do CPF do médico antes de gravar (#175). */}
               <FormField
                 styles={form}
-                label="CONFIRME COM A SUA SENHA"
+                label="QUATRO PRIMEIROS DÍGITOS DO SEU CPF"
                 secureTextEntry
-                autoComplete="current-password"
-                value={senha}
+                autoComplete="off"
+                inputMode="numeric"
+                keyboardType="number-pad"
+                maxLength={4}
+                value={digitosCpf}
                 onChangeText={(texto: string) => {
-                  setSenha(texto);
+                  setDigitosCpf(texto.replace(/\D/g, '').slice(0, 4));
                   setErro(undefined);
                 }}
                 error={erro}

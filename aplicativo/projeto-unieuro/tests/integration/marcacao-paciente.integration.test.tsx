@@ -9,8 +9,9 @@ import { createMarkingRepository } from '@/db/marking-repository';
 import { createProfessionalRepository } from '@/db/professional-repository';
 import { SessionProvider, type SessionProfessional } from '@/features/auth/session';
 import {
+  CPF_NAO_CONFERE_PACIENTE_DESMARCAR,
+  CPF_NAO_CONFERE_PACIENTE_MARCAR,
   PACIENTE_NAO_ENCONTRADO,
-  SENHA_NAO_CONFERE_PACIENTE_MARCAR,
   SUPERUSUARIO_NAO_MARCA_PACIENTE,
   marcarPaciente,
   type TipoMarcacao,
@@ -21,7 +22,8 @@ import { validarNoEsquema } from '../test-support/esquema-exportacao';
 import {
   ANA,
   BRUNO,
-  SENHA_DE_TESTE,
+  CPF_DA_ANA,
+  CPF_DO_BRUNO,
   abrirTabletComAnaEBruno,
   cpfProtector,
   hashDaSenhaDeTeste,
@@ -29,7 +31,7 @@ import {
 } from '../test-support/tablet';
 
 // Marcação do paciente como teste ou material de ensino (#47) de ponta a ponta:
-// tela do paciente, tela inicial, regra, senha conferida como no login, SQLite real e XML.
+// tela do paciente, tela inicial, regra, confirmação por CPF (#175), SQLite real e XML.
 
 jest.mock('@/db/cpf-runtime', () => ({ cpfProtector: {} }));
 
@@ -71,16 +73,16 @@ jest.mock('@/features/avaliacao/composition', () => {
       id: number,
       profissional: SessionProfessional,
       tipo: TipoMarcacao | null,
-      senha: string,
+      digitosCpf: string,
     ) =>
       regra.marcarPaciente(
-        { pacienteId: id, profissional, tipo, senha },
+        { pacienteId: id, profissional, tipo, digitosCpf },
         mockMarcacoes,
         mockProfissionais,
       ),
-    unmarkPatient: (id: number, profissional: SessionProfessional, senha: string) =>
+    unmarkPatient: (id: number, profissional: SessionProfessional, digitosCpf: string) =>
       regra.desmarcarPaciente(
-        { pacienteId: id, profissional, senha },
+        { pacienteId: id, profissional, digitosCpf },
         mockMarcacoes,
         mockProfissionais,
       ),
@@ -99,6 +101,10 @@ const TAUIL = {
   crmState: 'DF',
   cpf: '39053344705',
 };
+
+const ROTULO_CPF = 'QUATRO PRIMEIROS DÍGITOS DO SEU CPF';
+const DIGITOS_DA_ANA = CPF_DA_ANA.slice(0, 4);
+const DIGITOS_DO_BRUNO = CPF_DO_BRUNO.slice(0, 4);
 
 let tablet: TabletComAnaEBruno;
 let ana: SessionProfessional;
@@ -136,7 +142,7 @@ const renderPaciente = (profissional: SessionProfessional, patientId = joseId) =
   );
 };
 
-async function marcarPacientePelaTela(senha: string, tipo = 'Teste') {
+async function marcarPacientePelaTela(digitosCpf: string, tipo = 'Teste') {
   const user = userEvent.setup();
   renderPaciente(ana);
   await screen.findByRole('header', { name: 'José Alves Martins' });
@@ -144,7 +150,7 @@ async function marcarPacientePelaTela(senha: string, tipo = 'Teste') {
     screen.getByRole('button', { name: 'Marcar paciente como teste ou material de ensino' }),
   );
   await user.press(screen.getByRole('radio', { name: tipo }));
-  await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), senha);
+  await user.type(screen.getByLabelText(ROTULO_CPF), digitosCpf);
   await user.press(screen.getByRole('button', { name: 'Confirmar marcação' }));
   return user;
 }
@@ -205,7 +211,7 @@ afterEach(async () => {
 
 describe('marcar um paciente como teste ou material de ensino (#47)', () => {
   it('Cenário: marcar um paciente e paciente atendido também por outro médico', async () => {
-    await marcarPacientePelaTela(SENHA_DE_TESTE, 'Material de ensino');
+    await marcarPacientePelaTela(DIGITOS_DA_ANA, 'Material de ensino');
 
     await screen.findByRole('button', { name: 'Desfazer marcação do paciente' });
     for (const linha of screen.getAllByTestId('exame')) {
@@ -231,7 +237,7 @@ describe('marcar um paciente como teste ou material de ensino (#47)', () => {
   });
 
   it('Cenário: nada é apagado e o paciente continua na lista inicial com o selo', async () => {
-    await marcarPacientePelaTela(SENHA_DE_TESTE, 'Teste');
+    await marcarPacientePelaTela(DIGITOS_DA_ANA, 'Teste');
     await screen.findByRole('button', { name: 'Desfazer marcação do paciente' });
 
     render(
@@ -249,7 +255,7 @@ describe('marcar um paciente como teste ou material de ensino (#47)', () => {
   });
 
   it('Cenário: marcação na exportação: exames do paciente marcado saem no XML válido', async () => {
-    await marcarPacientePelaTela(SENHA_DE_TESTE, 'Teste');
+    await marcarPacientePelaTela(DIGITOS_DA_ANA, 'Teste');
     await screen.findByRole('button', { name: 'Desfazer marcação do paciente' });
 
     const salvos: string[] = [];
@@ -284,12 +290,36 @@ describe('marcar um paciente como teste ou material de ensino (#47)', () => {
     await expect(exame(exameAna2)).resolves.toMatchObject({ marcacao: null });
   });
 
-  it('Cenário: senha incorreta: informa o erro e nada recebe marcação', async () => {
-    await marcarPacientePelaTela('senha-errada', 'Teste');
+  it('Cenário: dígitos do CPF de outro médico não confirmam a marcação do paciente', async () => {
+    await marcarPacientePelaTela(DIGITOS_DO_BRUNO, 'Teste');
 
-    expect(await screen.findByText(SENHA_NAO_CONFERE_PACIENTE_MARCAR)).toBeOnTheScreen();
+    expect(await screen.findByText(CPF_NAO_CONFERE_PACIENTE_MARCAR)).toBeOnTheScreen();
     await expect(exame(exameAna1)).resolves.toMatchObject({ marcacao: null });
     await expect(exame(exameAna2)).resolves.toMatchObject({ marcacao: null });
+  });
+
+  it('desfaz a marcação do paciente só com os dígitos do CPF do profissional', async () => {
+    const user = await marcarPacientePelaTela(DIGITOS_DA_ANA, 'Teste');
+    await user.press(await screen.findByRole('button', { name: 'Desfazer marcação do paciente' }));
+
+    const campo = screen.getByLabelText(ROTULO_CPF);
+    await user.type(campo, DIGITOS_DO_BRUNO);
+    await user.press(screen.getAllByRole('button', { name: 'Desfazer marcação' }).at(-1)!);
+
+    expect(await screen.findByText(CPF_NAO_CONFERE_PACIENTE_DESMARCAR)).toBeOnTheScreen();
+    await expect(exame(exameAna1)).resolves.toMatchObject({ marcacao: 'teste' });
+    await expect(exame(exameAna2)).resolves.toMatchObject({ marcacao: 'teste' });
+
+    await user.clear(campo);
+    await user.type(campo, DIGITOS_DA_ANA);
+    await user.press(screen.getAllByRole('button', { name: 'Desfazer marcação' }).at(-1)!);
+
+    await screen.findByRole('button', {
+      name: 'Marcar paciente como teste ou material de ensino',
+    });
+    await expect(exame(exameAna1)).resolves.toMatchObject({ marcacao: null });
+    await expect(exame(exameAna2)).resolves.toMatchObject({ marcacao: null });
+    await expect(exame(exameBruno)).resolves.toMatchObject({ marcacao: null });
   });
 
   it('Cenário: paciente de outro médico: não aparece nem pode ser marcado por quem não o atendeu', async () => {
@@ -313,7 +343,7 @@ describe('marcar um paciente como teste ou material de ensino (#47)', () => {
 
     await expect(
       marcarPaciente(
-        { pacienteId: mariaId, profissional: bruno, tipo: 'teste', senha: SENHA_DE_TESTE },
+        { pacienteId: mariaId, profissional: bruno, tipo: 'teste', digitosCpf: DIGITOS_DO_BRUNO },
         mockMarcacoes,
         tablet.repository,
       ),
@@ -348,7 +378,12 @@ describe('marcar um paciente como teste ou material de ensino (#47)', () => {
 
     await expect(
       marcarPaciente(
-        { pacienteId: joseId, profissional: tauil, tipo: 'teste', senha: SENHA_DE_TESTE },
+        {
+          pacienteId: joseId,
+          profissional: tauil,
+          tipo: 'teste',
+          digitosCpf: TAUIL.cpf.slice(0, 4),
+        },
         mockMarcacoes,
         tablet.repository,
       ),

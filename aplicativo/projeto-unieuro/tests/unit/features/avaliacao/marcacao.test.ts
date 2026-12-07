@@ -1,9 +1,10 @@
-import type { CredentialsRepository } from '@/features/auth/authentication';
 import type { SessionProfessional } from '@/features/auth/session';
 import { DIGITOS_INCOMPLETOS, DIGITOS_VAZIOS } from '@/features/avaliacao/confirmacao-profissional';
 import {
   CPF_NAO_CONFERE_DESMARCAR,
   CPF_NAO_CONFERE_MARCAR,
+  CPF_NAO_CONFERE_PACIENTE_DESMARCAR,
+  CPF_NAO_CONFERE_PACIENTE_MARCAR,
   ESCOLHA_O_TIPO,
   EXAME_JA_MARCADO,
   EXAME_NAO_ENCONTRADO,
@@ -12,9 +13,6 @@ import {
   PACIENTE_NAO_ENCONTRADO,
   PACIENTE_SEM_MARCACAO,
   ROTULO_MARCACAO,
-  SENHA_NAO_CONFERE_PACIENTE_DESMARCAR,
-  SENHA_NAO_CONFERE_PACIENTE_MARCAR,
-  SENHA_VAZIA,
   SUPERUSUARIO_NAO_MARCA_PACIENTE,
   TIPOS_MARCACAO,
   desmarcarExame,
@@ -27,13 +25,6 @@ import {
   type TipoMarcacao,
 } from '@/features/avaliacao/marcacao';
 
-jest.mock('@/features/auth/password', () => ({
-  DUMMY_PASSWORD_HASH: 'hash-ficticio',
-  verifyPassword: jest.fn(
-    async (password: string, hash: string) => hash === 'hash-real' && password === 'senhaForte123',
-  ),
-}));
-
 const ana: SessionProfessional = {
   id: 7,
   name: 'Ana Carolina Souza',
@@ -41,10 +32,6 @@ const ana: SessionProfessional = {
   crmNumber: '12345',
   crmState: 'DF',
 };
-
-const credenciais = {
-  findByEmail: jest.fn(async () => ({ ...ana, active: true, passwordHash: 'hash-real' })),
-} satisfies CredentialsRepository;
 
 const CPF_DA_ANA = '11144477735';
 const DIGITOS_DA_ANA = CPF_DA_ANA.slice(0, 4);
@@ -86,22 +73,27 @@ const desmarcar = (digitosCpf: string) => ({
 });
 
 const marcarDadosPaciente = (
-  senha: string,
+  digitosCpf: string,
   tipo: TipoMarcacao | null = 'teste',
   profissional: SessionProfessional = ana,
 ) => ({
   pacienteId: 5,
   profissional,
-  senha,
+  digitosCpf,
   tipo,
   agora: AGORA,
 });
 
-const desmarcarDadosPaciente = (senha: string, profissional: SessionProfessional = ana) => ({
+const desmarcarDadosPaciente = (digitosCpf: string, profissional: SessionProfessional = ana) => ({
   pacienteId: 5,
   profissional,
-  senha,
+  digitosCpf,
   agora: AGORA,
+});
+
+const contaDesativada = () => ({
+  findById: jest.fn(async () => ({ active: false })),
+  getCpf: jest.fn(async () => CPF_DA_ANA),
 });
 
 describe('tipos da marcação (#58)', () => {
@@ -301,14 +293,16 @@ describe('desmarcarExame (#58)', () => {
 });
 
 describe('marcarPaciente (#47)', () => {
-  it('Cenário: marcar um paciente: grava o tipo, o profissional e a hora depois da senha', async () => {
+  it('Cenário: marcar um paciente: grava o tipo, o profissional e a hora após confirmar o CPF', async () => {
     const repository = repositorio();
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('senhaForte123', 'ensino'), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA, 'ensino'), repository, profissionais),
     ).resolves.toEqual({ feito: true });
 
     expect(repository.buscarPaciente).toHaveBeenCalledWith(5, 7);
+    expect(profissionais.findById).toHaveBeenCalledWith(ana.id);
+    expect(profissionais.getCpf).toHaveBeenCalledWith(ana.id);
     expect(repository.marcarPaciente).toHaveBeenCalledWith(
       5,
       7,
@@ -322,9 +316,9 @@ describe('marcarPaciente (#47)', () => {
 
     await expect(
       marcarPaciente(
-        marcarDadosPaciente('senhaForte123', 'teste', { ...ana, superuser: true }),
+        marcarDadosPaciente(DIGITOS_DA_ANA, 'teste', { ...ana, superuser: true }),
         repository,
-        credenciais,
+        profissionais,
       ),
     ).resolves.toEqual({ feito: false, mensagem: SUPERUSUARIO_NAO_MARCA_PACIENTE });
     expect(repository.buscarPaciente).not.toHaveBeenCalled();
@@ -335,37 +329,58 @@ describe('marcarPaciente (#47)', () => {
     const repository = repositorio();
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('senhaForte123', null), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA, null), repository, profissionais),
     ).resolves.toEqual({ feito: false, mensagem: ESCOLHA_O_TIPO });
     expect(repository.buscarPaciente).not.toHaveBeenCalled();
   });
 
-  it('Cenário: senha incorreta: avisa e o paciente continua sem marcação', async () => {
+  it('Cenário: dígitos incorretos: avisa e o paciente continua sem marcação', async () => {
     const repository = repositorio();
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('errada'), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente('9999'), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
-      mensagem: SENHA_NAO_CONFERE_PACIENTE_MARCAR,
+      mensagem: CPF_NAO_CONFERE_PACIENTE_MARCAR,
     });
     expect(repository.marcarPaciente).not.toHaveBeenCalled();
   });
 
-  it('pede a senha quando ela está vazia', async () => {
+  it.each([
+    ['', DIGITOS_VAZIOS],
+    ['111', DIGITOS_INCOMPLETOS],
+    ['11144', DIGITOS_INCOMPLETOS],
+  ])('recusa a entrada %p e mantém o paciente sem marcação', async (digitos, mensagem) => {
+    const repository = repositorio();
+
     await expect(
-      marcarPaciente(marcarDadosPaciente(''), repositorio(), credenciais),
+      marcarPaciente(marcarDadosPaciente(digitos), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
-      mensagem: SENHA_VAZIA,
+      mensagem,
     });
+    expect(repository.marcarPaciente).not.toHaveBeenCalled();
+  });
+
+  it('uma conta desativada não marca o paciente mesmo com os dígitos certos', async () => {
+    const repository = repositorio();
+    const desativada = contaDesativada();
+
+    await expect(
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA), repository, desativada),
+    ).resolves.toEqual({
+      feito: false,
+      mensagem: CPF_NAO_CONFERE_PACIENTE_MARCAR,
+    });
+    expect(desativada.getCpf).not.toHaveBeenCalled();
+    expect(repository.marcarPaciente).not.toHaveBeenCalled();
   });
 
   it('Cenário: paciente de outro médico: não encontra nem marca', async () => {
     const repository = repositorio(null, { buscarPaciente: jest.fn(async () => null) });
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('senhaForte123'), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
       mensagem: PACIENTE_NAO_ENCONTRADO,
@@ -383,7 +398,7 @@ describe('marcarPaciente (#47)', () => {
     });
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('senhaForte123', 'teste'), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA, 'teste'), repository, profissionais),
     ).resolves.toEqual({ feito: true });
     expect(repository.marcarPaciente).toHaveBeenCalledTimes(1);
   });
@@ -392,7 +407,7 @@ describe('marcarPaciente (#47)', () => {
     const repository = repositorio('ensino');
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('senhaForte123', 'teste'), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA, 'teste'), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
       mensagem: PACIENTE_JA_MARCADO,
@@ -405,7 +420,7 @@ describe('marcarPaciente (#47)', () => {
     const repository = repositorio('teste');
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('senhaForte123', 'teste'), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA, 'teste'), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
       mensagem: PACIENTE_JA_MARCADO,
@@ -418,7 +433,7 @@ describe('marcarPaciente (#47)', () => {
     const repository = repositorio(null, { marcarPaciente: jest.fn(async () => false) });
 
     await expect(
-      marcarPaciente(marcarDadosPaciente('senhaForte123'), repository, credenciais),
+      marcarPaciente(marcarDadosPaciente(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
       mensagem: PACIENTE_JA_MARCADO,
@@ -428,11 +443,11 @@ describe('marcarPaciente (#47)', () => {
 });
 
 describe('desmarcarPaciente (#47)', () => {
-  it('desfaz a marcação de todos os exames do médico no paciente após conferir a senha', async () => {
+  it('desfaz a marcação de todos os exames do médico no paciente após confirmar o CPF', async () => {
     const repository = repositorio('teste');
 
     await expect(
-      desmarcarPaciente(desmarcarDadosPaciente('senhaForte123'), repository, credenciais),
+      desmarcarPaciente(desmarcarDadosPaciente(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({ feito: true });
     expect(repository.desmarcarPaciente).toHaveBeenCalledWith(5, 7, '2026-11-21T18:00:00.000Z');
   });
@@ -442,23 +457,49 @@ describe('desmarcarPaciente (#47)', () => {
 
     await expect(
       desmarcarPaciente(
-        desmarcarDadosPaciente('senhaForte123', { ...ana, superuser: true }),
+        desmarcarDadosPaciente(DIGITOS_DA_ANA, { ...ana, superuser: true }),
         repository,
-        credenciais,
+        profissionais,
       ),
     ).resolves.toEqual({ feito: false, mensagem: SUPERUSUARIO_NAO_MARCA_PACIENTE });
     expect(repository.desmarcarPaciente).not.toHaveBeenCalled();
   });
 
-  it('com a senha errada, mantém a marcação do paciente', async () => {
+  it('com os dígitos errados, mantém a marcação do paciente', async () => {
     const repository = repositorio('ensino');
 
     await expect(
-      desmarcarPaciente(desmarcarDadosPaciente('errada'), repository, credenciais),
+      desmarcarPaciente(desmarcarDadosPaciente('9999'), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
-      mensagem: SENHA_NAO_CONFERE_PACIENTE_DESMARCAR,
+      mensagem: CPF_NAO_CONFERE_PACIENTE_DESMARCAR,
     });
+    expect(repository.desmarcarPaciente).not.toHaveBeenCalled();
+  });
+
+  it('pede os dígitos quando o campo está vazio', async () => {
+    const repository = repositorio('teste');
+
+    await expect(
+      desmarcarPaciente(desmarcarDadosPaciente(''), repository, profissionais),
+    ).resolves.toEqual({
+      feito: false,
+      mensagem: DIGITOS_VAZIOS,
+    });
+    expect(repository.desmarcarPaciente).not.toHaveBeenCalled();
+  });
+
+  it('uma conta desativada não desmarca o paciente mesmo com os dígitos certos', async () => {
+    const repository = repositorio('teste');
+    const desativada = contaDesativada();
+
+    await expect(
+      desmarcarPaciente(desmarcarDadosPaciente(DIGITOS_DA_ANA), repository, desativada),
+    ).resolves.toEqual({
+      feito: false,
+      mensagem: CPF_NAO_CONFERE_PACIENTE_DESMARCAR,
+    });
+    expect(desativada.getCpf).not.toHaveBeenCalled();
     expect(repository.desmarcarPaciente).not.toHaveBeenCalled();
   });
 
@@ -466,7 +507,7 @@ describe('desmarcarPaciente (#47)', () => {
     const repository = repositorio(null);
 
     await expect(
-      desmarcarPaciente(desmarcarDadosPaciente('senhaForte123'), repository, credenciais),
+      desmarcarPaciente(desmarcarDadosPaciente(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({
       feito: false,
       mensagem: PACIENTE_SEM_MARCACAO,
