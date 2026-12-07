@@ -19,6 +19,10 @@ appId: com.hgaldino05.projetounieuro
     env:
       CAMPO: 'CONFIRMAR NOVA SENHA'
       VALOR: ${output.medico.senhaNova}
+# Com o teclado aberto, o diálogo encolhe e os botões saem da área visível. Rola o
+# diálogo até eles, sem fechar o teclado: o "voltar" fecharia o diálogo.
+- scrollUntilVisible:
+    element: 'Salvar nova senha'
 - tapOn: 'Salvar nova senha'
 - extendedWaitUntil:
     visible: 'A senha de ${output.medico.nome} foi redefinida\..*'

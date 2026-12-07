@@ -70,4 +70,6 @@ appId: com.hgaldino05.projetounieuro
     visible: 'Senha alterada\. Entre com sua nova senha\.'
     timeout: 180000
 - tapOn: 'Voltar para o login'
+# entrar.yaml digita em campos vazios: reabrir o app garante o login limpo.
+- runFlow: reabrir.yaml
 - runFlow: entrar.yaml

@@ -24,7 +24,7 @@ case "$1" in
   responsavel) partes="voltar-ao-inicio novo-exame responsavel" ;;
   validacoes) partes="voltar-ao-inicio novo-exame-invalido novo-exame termo-sem-assinatura desenho-com-correcoes desistir-e-sair" ;;
   marcacao) partes="voltar-ao-inicio marcar-exame marcar-paciente" ;;
-  conta) partes="login-invalido entrar meus-dados trocar-senha recuperar-senha" ;;
+  conta) partes="login-invalido reabrir entrar meus-dados trocar-senha recuperar-senha" ;;
   administrador) partes="cadastro sair configurar-administrador redefinir-senha-medico desativar-medico" ;;
   *) echo "uso: sh .maestro/rodar-partes.sh principal|desistencia|recusa|responsavel|validacoes|marcacao|conta|administrador [a-partir-da-parte]"; exit 2 ;;
 esac

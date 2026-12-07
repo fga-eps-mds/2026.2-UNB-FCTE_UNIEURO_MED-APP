@@ -1,4 +1,5 @@
-# Login com campos vazios e com senha errada (TF-16). Não entra no app.
+# Login com campos vazios e com senha errada (TF-16). Não entra no app e deixa os campos
+# preenchidos: para entrar depois, reabra o app (reabrir.yaml) antes do entrar.yaml.
 appId: com.hgaldino05.projetounieuro
 ---
 - runScript: ../scripts/dados.js

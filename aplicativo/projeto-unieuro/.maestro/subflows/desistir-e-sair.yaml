@@ -23,6 +23,9 @@ appId: com.hgaldino05.projetounieuro
     env:
       CAMPO: 'Quatro primeiros dígitos do CPF'
       VALOR: ${output.invalido.digitosCpf}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Confirmar'
 - tapOn: 'Confirmar'
 - extendedWaitUntil:
     visible: 'Dígitos incorretos\..*'
@@ -34,6 +37,9 @@ appId: com.hgaldino05.projetounieuro
     env:
       CAMPO: 'Quatro primeiros dígitos do CPF'
       VALOR: ${output.medico.digitosCpf}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Confirmar'
 - tapOn: 'Confirmar'
 - extendedWaitUntil:
     visible: 'Seus pacientes'

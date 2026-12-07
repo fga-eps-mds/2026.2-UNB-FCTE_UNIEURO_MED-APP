@@ -1,5 +1,6 @@
 # Como termo.yaml, mas antes de assinar toca em "Assinar e iniciar" e confere que o
-# exame não começa sem a assinatura (TF-31).
+# exame não começa sem a assinatura (TF-31). O botão fica desabilitado enquanto o quadro
+# estiver vazio: o teste confere justamente isso.
 appId: com.hgaldino05.projetounieuro
 ---
 - repeat:
@@ -30,9 +31,18 @@ appId: com.hgaldino05.projetounieuro
           end: 75%, 45%
           duration: 800
 
+# As rolagens verticais podem cair no quadro e deixar um traço, o que habilita o botão.
+# Por isso o quadro é limpo antes. Sem traço, "Apagar assinatura" está desabilitado e o
+# toque não abre o diálogo.
+- tapOn: 'Apagar assinatura'
+- tapOn:
+    text: 'Apagar e assinar de novo'
+    optional: true
+- assertVisible: 'Assine aqui com a caneta'
+
 - tapOn: 'Assinar e iniciar'
 - waitForAnimationToEnd
-- assertVisible: 'Área de assinatura'
+- assertVisible: 'Assine aqui com a caneta'
 - assertNotVisible: 'Tarefa 1 de 3'
 
 - swipe:

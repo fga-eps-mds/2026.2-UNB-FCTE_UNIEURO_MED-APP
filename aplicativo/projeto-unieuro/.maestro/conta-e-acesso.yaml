@@ -6,6 +6,7 @@ name: Conta e acesso
 ---
 - runFlow: subflows/cadastro-e-login.yaml
 - runFlow: subflows/login-invalido.yaml
+- runFlow: subflows/reabrir.yaml
 - runFlow: subflows/entrar.yaml
 - runFlow: subflows/meus-dados.yaml
 - runFlow: subflows/trocar-senha.yaml

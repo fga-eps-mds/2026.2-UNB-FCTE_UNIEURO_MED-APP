@@ -19,6 +19,10 @@ appId: com.hgaldino05.projetounieuro
     timeout: 5000
 - tapOn: 'Material de ensino'
 - runFlow: confirmar-com-senha.yaml
+# Com o teclado aberto, o diálogo encolhe e os botões saem da área visível. Rola o
+# diálogo até eles, sem fechar o teclado: o "voltar" fecharia o diálogo.
+- scrollUntilVisible:
+    element: 'Confirmar marcação'
 - tapOn: 'Confirmar marcação'
 - extendedWaitUntil:
     visible: 'Marcação aplicada aos seus exames deste paciente\.'
@@ -30,6 +34,8 @@ appId: com.hgaldino05.projetounieuro
     visible: 'Desfazer a marcação do paciente\?'
     timeout: 5000
 - runFlow: confirmar-com-senha.yaml
+- scrollUntilVisible:
+    element: 'Cancelar'
 - tapOn:
     text: 'Desfazer marcação'
     rightOf: 'Cancelar'

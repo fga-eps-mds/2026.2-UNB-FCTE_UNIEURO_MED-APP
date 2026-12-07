@@ -20,6 +20,10 @@ appId: com.hgaldino05.projetounieuro
     timeout: 5000
 - tapOn: 'Teste'
 - runFlow: confirmar-com-senha.yaml
+# Com o teclado aberto, o diálogo encolhe e os botões saem da área visível. Rola o
+# diálogo até eles, sem fechar o teclado: o "voltar" fecharia o diálogo.
+- scrollUntilVisible:
+    element: 'Marcar exame'
 - tapOn: 'Marcar exame'
 - extendedWaitUntil:
     visible: '.*marcado como Teste.*'
@@ -32,6 +36,8 @@ appId: com.hgaldino05.projetounieuro
     visible: 'Desfazer a marcação\?'
     timeout: 5000
 - runFlow: confirmar-com-senha.yaml
+- scrollUntilVisible:
+    element: 'Cancelar'
 # O botão da linha do exame também se chama "Desfazer marcação"; o do diálogo fica
 # ao lado do "Cancelar".
 - tapOn:
