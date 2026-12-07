@@ -1,0 +1,71 @@
+# Troca a senha nas configurações, sai do app e entra de novo (TF-12, TF-23).
+# A senha antiga deixa de valer. Termina no login, com a senha nova ativa: a parte
+# "recuperar-senha" volta à senha de sempre.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- tapOn: 'Configurações'
+- extendedWaitUntil:
+    visible: 'Meus dados'
+    timeout: 15000
+- tapOn: 'Trocar senha'
+- extendedWaitUntil:
+    visible: 'Editar meus dados'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Trocar a senha'
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'SENHA ATUAL'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOVA SENHA'
+      VALOR: ${output.medico.senhaNova}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRMAR NOVA SENHA'
+      VALOR: ${output.medico.senhaNova}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Trocar senha'
+- tapOn: 'Trocar senha'
+- extendedWaitUntil:
+    visible: 'Senha alterada\. Use a nova senha.*'
+    timeout: 180000
+
+# Sai pelas configurações (TF-23).
+- tapOn: 'Voltar para as configurações'
+- scrollUntilVisible:
+    element: 'Sair do aplicativo'
+- tapOn: 'Sair do aplicativo'
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 15000
+
+- runFlow:
+    file: tentar-entrar.yaml
+    env:
+      EMAIL: ${output.medico.email}
+      SENHA: ${output.medico.senha}
+- extendedWaitUntil:
+    visible: 'E-mail ou senha inválidos\.'
+    timeout: 180000
+- runFlow:
+    file: tentar-entrar.yaml
+    env:
+      EMAIL: ${output.medico.email}
+      SENHA: ${output.medico.senhaNova}
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 180000
+# Sai pelo botão do início.
+- tapOn: 'Sair'
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 15000

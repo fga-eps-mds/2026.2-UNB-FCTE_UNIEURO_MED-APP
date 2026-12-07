@@ -1,0 +1,20 @@
+# Apaga e preenche um campo pelo rótulo. Recebe CAMPO e VALOR.
+# O rótulo aparece duas vezes: no texto acima do campo e na descrição do próprio campo.
+# O Maestro numera os dois de cima para baixo, então o campo é o índice 1.
+# Não esconde o teclado: num diálogo, o "voltar" fecharia a janela.
+# O eraseText apaga para trás a partir do cursor, e o toque pode deixar o cursor no meio
+# do texto (numa senha já digitada, sobraram caracteres). Use em campo vazio ou com texto
+# curto; para tentar de novo, prefira reabrir a tela.
+appId: com.hgaldino05.projetounieuro
+---
+# Rola até o próprio campo, não até o rótulo: com o rótulo à vista, o campo logo abaixo
+# ainda pode estar fora da tela.
+- scrollUntilVisible:
+    element:
+      text: '${CAMPO}'
+      index: 1
+- tapOn:
+    text: '${CAMPO}'
+    index: 1
+- eraseText
+- inputText: ${VALOR}

@@ -1,0 +1,17 @@
+# Preenche um campo de diálogo (preencher-campo.yaml) e fecha o teclado. Recebe CAMPO e
+# VALOR. Com o teclado aberto, o diálogo sobe: o campo seguinte e os botões ficam atrás do
+# teclado, e as rolagens a partir do centro da tela caem nele. O toque no rótulo, logo
+# acima do campo, fecha o teclado sem fechar o diálogo, porque o diálogo fica num
+# ScrollView com keyboardShouldPersistTaps="handled". O título não serve: num diálogo com
+# mais texto, ele sai da área visível. O hideKeyboard também não: no Android ele aperta
+# "voltar", que fecharia o diálogo.
+appId: com.hgaldino05.projetounieuro
+---
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: '${CAMPO}'
+      VALOR: ${VALOR}
+- tapOn:
+    text: '${CAMPO}'
+    index: 0

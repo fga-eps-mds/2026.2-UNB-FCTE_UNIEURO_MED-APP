@@ -1,0 +1,48 @@
+# Desiste na tarefa 2 e devolve o aparelho ao profissional, sem retomar: primeiro com
+# dígitos errados do CPF (TF-51), depois com os certos (TF-50). O exame fica interrompido.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- extendedWaitUntil:
+    visible: 'Tarefa 2 de 3'
+    timeout: 15000
+- tapOn: 'Desistir do exame'
+- assertVisible: "Desistir do exame\\?"
+- scrollUntilVisible:
+    element: 'Sim, desistir'
+- tapOn: 'Sim, desistir'
+- extendedWaitUntil:
+    visible: 'Exame interrompido'
+    timeout: 15000
+
+- scrollUntilVisible:
+    element: 'Sou o profissional de saúde'
+- tapOn: 'Sou o profissional de saúde'
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'Quatro primeiros dígitos do CPF'
+      VALOR: ${output.invalido.digitosCpf}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Confirmar'
+- tapOn: 'Confirmar'
+- extendedWaitUntil:
+    visible: 'Dígitos incorretos\..*'
+    timeout: 15000
+- assertNotVisible: 'Seus pacientes'
+
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'Quatro primeiros dígitos do CPF'
+      VALOR: ${output.medico.digitosCpf}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Confirmar'
+- tapOn: 'Confirmar'
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 15000
+- scrollUntilVisible:
+    element: '.*${output.paciente.nome}.*Interrompido.*'
