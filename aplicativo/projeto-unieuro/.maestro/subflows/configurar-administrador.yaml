@@ -1,5 +1,5 @@
 # Primeira configuração do tablet: cria o administrador, guarda a senha provisória e
-# faz o primeiro acesso dele, que troca a senha (#119). Fica numa parte só porque a
+# faz o primeiro acesso dele, que troca a senha e volta ao login (#119). Fica numa parte só porque a
 # senha provisória vive só enquanto esta execução do Maestro roda.
 appId: com.hgaldino05.projetounieuro
 ---
@@ -79,7 +79,8 @@ appId: com.hgaldino05.projetounieuro
 - scrollUntilVisible:
     element: 'Salvar e continuar'
 - tapOn: 'Salvar e continuar'
+# Depois de criar a senha, o app volta ao login, e o administrador entra com a senha nova.
 - extendedWaitUntil:
-    visible: 'Todos os pacientes'
+    visible: 'MNEMA'
     timeout: 180000
-- assertVisible: 'Área do superusuário'
+- runFlow: entrar-como-admin.yaml
