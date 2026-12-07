@@ -7,8 +7,12 @@
 # curto; para tentar de novo, prefira reabrir a tela.
 appId: com.hgaldino05.projetounieuro
 ---
+# Rola até o próprio campo, não até o rótulo: com o rótulo à vista, o campo logo abaixo
+# ainda pode estar fora da tela.
 - scrollUntilVisible:
-    element: '${CAMPO}'
+    element:
+      text: '${CAMPO}'
+      index: 1
 - tapOn:
     text: '${CAMPO}'
     index: 1
