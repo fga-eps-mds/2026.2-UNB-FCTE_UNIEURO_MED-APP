@@ -66,7 +66,7 @@ describe('composição da feature de avaliação', () => {
     expect(buscar).toHaveBeenCalledWith(12);
   });
 
-  it('liga a marcação do exame ao banco e à senha da conta (#58)', () => {
+  it('liga a marcação do exame ao banco e à confirmação por CPF (#175)', () => {
     const ana = {
       id: 7,
       name: 'Ana Carolina Souza',
@@ -75,16 +75,16 @@ describe('composição da feature de avaliação', () => {
       crmState: 'DF',
     };
 
-    void markExam(12, ana, 'ensino', 'senha');
-    void unmarkExam(12, ana, 'senha');
+    void markExam(12, ana, 'ensino', '1114');
+    void unmarkExam(12, ana, '1114');
 
     expect(marcarExame).toHaveBeenCalledWith(
-      { atendimentoId: 12, profissional: ana, tipo: 'ensino', senha: 'senha' },
+      { atendimentoId: 12, profissional: ana, tipo: 'ensino', digitosCpf: '1114' },
       markingRepository,
       professionalRepository,
     );
     expect(desmarcarExame).toHaveBeenCalledWith(
-      { atendimentoId: 12, profissional: ana, senha: 'senha' },
+      { atendimentoId: 12, profissional: ana, digitosCpf: '1114' },
       markingRepository,
       professionalRepository,
     );

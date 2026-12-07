@@ -4,7 +4,11 @@ import { useRouter } from 'expo-router';
 
 import { Colors } from '@/constants/theme';
 import { SessionProvider, type SessionProfessional } from '@/features/auth/session';
-import { EXAME_JA_MARCADO, PACIENTE_JA_MARCADO } from '@/features/avaliacao/marcacao';
+import {
+  CPF_NAO_CONFERE_MARCAR,
+  EXAME_JA_MARCADO,
+  PACIENTE_JA_MARCADO,
+} from '@/features/avaliacao/marcacao';
 import type { ResultadoExportacao } from '@/features/exportacao/exportacao';
 import { toPatientDetail, type PatientDetail } from '@/features/home/patient-detail';
 import PatientDetailScreen, {
@@ -52,6 +56,7 @@ const jose: PatientDetail = toPatientDetail({
 
 // A idade depende do dia de hoje; a tela recebe a data para o teste não envelhecer.
 const HOJE = new Date(2026, 10, 13);
+const ROTULO_CPF = 'QUATRO PRIMEIROS DÍGITOS DO SEU CPF';
 
 type Estado = {
   patient?: PatientDetail | null;
@@ -373,20 +378,20 @@ describe('PatientDetailScreen', () => {
         }),
       );
       await user.press(screen.getByRole('radio', { name: 'Teste' }));
-      await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), 'senhaForte123');
+      await user.type(screen.getByLabelText(ROTULO_CPF), '1114');
       await user.press(screen.getByRole('button', { name: 'Marcar exame' }));
 
       expect(marking.mark).toHaveBeenCalledWith(
         12,
         expect.objectContaining({ id: profissional.id }),
         'teste',
-        'senhaForte123',
+        '1114',
       );
       expect(marking.onChanged).toHaveBeenCalled();
       expect(screen.queryByRole('header', { name: 'Marcar este exame?' })).toBeNull();
     });
 
-    it('no exame marcado, oferece desfazer a marcação com a senha', async () => {
+    it('no exame marcado, oferece desfazer a marcação com os dígitos do CPF', async () => {
       const user = userEvent.setup();
       const marking = marcacaoGravada();
       renderTela({ patient: comMarcacao('teste') }, profissional, marking);
@@ -394,14 +399,14 @@ describe('PatientDetailScreen', () => {
       await user.press(
         screen.getByRole('button', { name: 'Desfazer a marcação do exame de 05/10/2026 · 14:32' }),
       );
-      await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), 'senhaForte123');
+      await user.type(screen.getByLabelText(ROTULO_CPF), '1114');
       // O botão da linha tem o mesmo texto; o do diálogo é o último da tela.
       await user.press(screen.getAllByRole('button', { name: 'Desfazer marcação' }).at(-1)!);
 
       expect(marking.unmark).toHaveBeenCalledWith(
         12,
         expect.objectContaining({ id: profissional.id }),
-        'senhaForte123',
+        '1114',
       );
       expect(marking.mark).not.toHaveBeenCalled();
       expect(marking.onChanged).toHaveBeenCalled();
@@ -421,26 +426,27 @@ describe('PatientDetailScreen', () => {
 
       await user.press(screen.getByRole('button', { name: /^Marcar o exame/ }));
       await user.press(screen.getByRole('radio', { name: 'Teste' }));
-      await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), 'senhaForte123');
+      await user.type(screen.getByLabelText(ROTULO_CPF), '1114');
       await user.press(screen.getByRole('button', { name: 'Marcar exame' }));
 
       expect(await screen.findByText(EXAME_JA_MARCADO)).toBeOnTheScreen();
       expect(marking.onChanged).toHaveBeenCalledTimes(1);
     });
 
-    it('uma recusa por senha errada não relê o paciente', async () => {
+    it('uma recusa por dígitos incorretos não relê o paciente', async () => {
       const user = userEvent.setup();
       const marking = {
         ...marcacaoGravada(),
-        mark: jest.fn(async () => ({ feito: false as const, mensagem: 'A senha não confere.' })),
+        mark: jest.fn(async () => ({ feito: false as const, mensagem: CPF_NAO_CONFERE_MARCAR })),
       };
       renderTela({ patient: comMarcacao(null) }, profissional, marking);
 
       await user.press(screen.getByRole('button', { name: /^Marcar o exame/ }));
       await user.press(screen.getByRole('radio', { name: 'Teste' }));
+      await user.type(screen.getByLabelText(ROTULO_CPF), '9999');
       await user.press(screen.getByRole('button', { name: 'Marcar exame' }));
 
-      expect(await screen.findByText('A senha não confere.')).toBeOnTheScreen();
+      expect(await screen.findByText(CPF_NAO_CONFERE_MARCAR)).toBeOnTheScreen();
       expect(marking.onChanged).not.toHaveBeenCalled();
     });
 

@@ -1,6 +1,9 @@
 import type { CredentialsRepository } from '@/features/auth/authentication';
 import type { SessionProfessional } from '@/features/auth/session';
+import { DIGITOS_INCOMPLETOS, DIGITOS_VAZIOS } from '@/features/avaliacao/confirmacao-profissional';
 import {
+  CPF_NAO_CONFERE_DESMARCAR,
+  CPF_NAO_CONFERE_MARCAR,
   ESCOLHA_O_TIPO,
   EXAME_JA_MARCADO,
   EXAME_NAO_ENCONTRADO,
@@ -9,8 +12,6 @@ import {
   PACIENTE_NAO_ENCONTRADO,
   PACIENTE_SEM_MARCACAO,
   ROTULO_MARCACAO,
-  SENHA_NAO_CONFERE_DESMARCAR,
-  SENHA_NAO_CONFERE_MARCAR,
   SENHA_NAO_CONFERE_PACIENTE_DESMARCAR,
   SENHA_NAO_CONFERE_PACIENTE_MARCAR,
   SENHA_VAZIA,
@@ -45,6 +46,13 @@ const credenciais = {
   findByEmail: jest.fn(async () => ({ ...ana, active: true, passwordHash: 'hash-real' })),
 } satisfies CredentialsRepository;
 
+const CPF_DA_ANA = '11144477735';
+const DIGITOS_DA_ANA = CPF_DA_ANA.slice(0, 4);
+const profissionais = {
+  findById: jest.fn(async () => ({ active: true })),
+  getCpf: jest.fn(async () => CPF_DA_ANA),
+};
+
 const AGORA = new Date('2026-11-21T18:00:00.000Z');
 
 function repositorio(
@@ -62,18 +70,18 @@ function repositorio(
   } satisfies MarcacaoRepository;
 }
 
-const marcar = (senha: string, tipo: TipoMarcacao | null = 'teste') => ({
+const marcar = (digitosCpf: string, tipo: TipoMarcacao | null = 'teste') => ({
   atendimentoId: 12,
   profissional: ana,
-  senha,
+  digitosCpf,
   tipo,
   agora: AGORA,
 });
 
-const desmarcar = (senha: string) => ({
+const desmarcar = (digitosCpf: string) => ({
   atendimentoId: 12,
   profissional: ana,
-  senha,
+  digitosCpf,
   agora: AGORA,
 });
 
@@ -114,14 +122,16 @@ describe('tipos da marcação (#58)', () => {
 });
 
 describe('marcarExame (#58)', () => {
-  it('Cenário: marcar um exame: grava o tipo, o profissional e a hora depois da senha', async () => {
+  it('Cenário: marcar um exame: grava o tipo, o profissional e a hora após confirmar o CPF', async () => {
     const repository = repositorio();
 
     await expect(
-      marcarExame(marcar('senhaForte123', 'ensino'), repository, credenciais),
+      marcarExame(marcar(DIGITOS_DA_ANA, 'ensino'), repository, profissionais),
     ).resolves.toEqual({ feito: true });
 
     expect(repository.buscarExame).toHaveBeenCalledWith(12, 7);
+    expect(profissionais.findById).toHaveBeenCalledWith(ana.id);
+    expect(profissionais.getCpf).toHaveBeenCalledWith(ana.id);
     expect(repository.marcarExame).toHaveBeenCalledWith(
       12,
       7,
@@ -134,32 +144,38 @@ describe('marcarExame (#58)', () => {
     const repository = repositorio();
 
     await expect(
-      marcarExame(marcar('senhaForte123', null), repository, credenciais),
+      marcarExame(marcar(DIGITOS_DA_ANA, null), repository, profissionais),
     ).resolves.toEqual({ feito: false, mensagem: ESCOLHA_O_TIPO });
     expect(repository.buscarExame).not.toHaveBeenCalled();
   });
 
-  it('Cenário: senha incorreta: avisa e o exame continua sem marcação', async () => {
+  it('Cenário: dígitos incorretos: avisa e o exame continua sem marcação', async () => {
     const repository = repositorio();
 
-    await expect(marcarExame(marcar('errada'), repository, credenciais)).resolves.toEqual({
+    await expect(marcarExame(marcar('9999'), repository, profissionais)).resolves.toEqual({
       feito: false,
-      mensagem: SENHA_NAO_CONFERE_MARCAR,
+      mensagem: CPF_NAO_CONFERE_MARCAR,
     });
     expect(repository.marcarExame).not.toHaveBeenCalled();
   });
 
-  it('pede a senha quando ela está vazia', async () => {
-    await expect(marcarExame(marcar(''), repositorio(), credenciais)).resolves.toEqual({
+  it.each([
+    ['', DIGITOS_VAZIOS],
+    ['111', DIGITOS_INCOMPLETOS],
+    ['11144', DIGITOS_INCOMPLETOS],
+  ])('recusa a entrada %p e mantém o exame sem marcação', async (digitos, mensagem) => {
+    const repository = repositorio();
+    await expect(marcarExame(marcar(digitos), repository, profissionais)).resolves.toEqual({
       feito: false,
-      mensagem: SENHA_VAZIA,
+      mensagem,
     });
+    expect(repository.marcarExame).not.toHaveBeenCalled();
   });
 
   it('Cenário: exame de outro médico: não encontra o exame e não marca', async () => {
     const repository = repositorio(null, { buscarExame: jest.fn(async () => null) });
 
-    await expect(marcarExame(marcar('senhaForte123'), repository, credenciais)).resolves.toEqual({
+    await expect(marcarExame(marcar(DIGITOS_DA_ANA), repository, profissionais)).resolves.toEqual({
       feito: false,
       mensagem: EXAME_NAO_ENCONTRADO,
     });
@@ -169,7 +185,7 @@ describe('marcarExame (#58)', () => {
   it('não marca de novo um exame que já está marcado', async () => {
     const repository = repositorio('teste');
 
-    await expect(marcarExame(marcar('senhaForte123'), repository, credenciais)).resolves.toEqual({
+    await expect(marcarExame(marcar(DIGITOS_DA_ANA), repository, profissionais)).resolves.toEqual({
       feito: false,
       mensagem: EXAME_JA_MARCADO,
       desatualizado: true,
@@ -180,36 +196,37 @@ describe('marcarExame (#58)', () => {
   it('avisa quando o banco recusa, porque outro pedido marcou antes', async () => {
     const repository = repositorio(null, { marcarExame: jest.fn(async () => false) });
 
-    await expect(marcarExame(marcar('senhaForte123'), repository, credenciais)).resolves.toEqual({
+    await expect(marcarExame(marcar(DIGITOS_DA_ANA), repository, profissionais)).resolves.toEqual({
       feito: false,
       mensagem: EXAME_JA_MARCADO,
       desatualizado: true,
     });
   });
 
-  it('não aceita a senha de outra conta com o mesmo e-mail', async () => {
-    const outra = {
-      findByEmail: jest.fn(async () => ({
-        ...ana,
-        id: 99,
-        active: true,
-        passwordHash: 'hash-real',
-      })),
-    } satisfies CredentialsRepository;
+  it('uma conta desativada não marca mesmo com os dígitos certos', async () => {
+    const repository = repositorio();
+    const contaDesativada = {
+      findById: jest.fn(async () => ({ active: false })),
+      getCpf: jest.fn(async () => CPF_DA_ANA),
+    };
 
-    await expect(marcarExame(marcar('senhaForte123'), repositorio(), outra)).resolves.toEqual({
-      feito: false,
-      mensagem: SENHA_NAO_CONFERE_MARCAR,
-    });
+    await expect(marcarExame(marcar(DIGITOS_DA_ANA), repository, contaDesativada)).resolves.toEqual(
+      {
+        feito: false,
+        mensagem: CPF_NAO_CONFERE_MARCAR,
+      },
+    );
+    expect(contaDesativada.getCpf).not.toHaveBeenCalled();
+    expect(repository.marcarExame).not.toHaveBeenCalled();
   });
 
   it('usa a hora do tablet quando não recebe outra', async () => {
     const repository = repositorio();
 
     await marcarExame(
-      { atendimentoId: 12, profissional: ana, senha: 'senhaForte123', tipo: 'teste' },
+      { atendimentoId: 12, profissional: ana, digitosCpf: DIGITOS_DA_ANA, tipo: 'teste' },
       repository,
-      credenciais,
+      profissionais,
     );
 
     expect(repository.marcarExame).toHaveBeenCalledWith(12, 7, 'teste', expect.any(String));
@@ -217,39 +234,39 @@ describe('marcarExame (#58)', () => {
 });
 
 describe('desmarcarExame (#58)', () => {
-  it('desfaz a marcação depois da senha, registrando a hora', async () => {
+  it('desfaz a marcação após confirmar o CPF, registrando a hora', async () => {
     const repository = repositorio('teste');
 
     await expect(
-      desmarcarExame(desmarcar('senhaForte123'), repository, credenciais),
+      desmarcarExame(desmarcar(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({ feito: true });
     expect(repository.desmarcarExame).toHaveBeenCalledWith(12, 7, '2026-11-21T18:00:00.000Z');
   });
 
-  it('com a senha errada, a marcação continua', async () => {
+  it('com os dígitos errados, a marcação continua', async () => {
     const repository = repositorio('ensino');
 
-    await expect(desmarcarExame(desmarcar('errada'), repository, credenciais)).resolves.toEqual({
+    await expect(desmarcarExame(desmarcar('9999'), repository, profissionais)).resolves.toEqual({
       feito: false,
-      mensagem: SENHA_NAO_CONFERE_DESMARCAR,
+      mensagem: CPF_NAO_CONFERE_DESMARCAR,
     });
     expect(repository.desmarcarExame).not.toHaveBeenCalled();
   });
 
-  it('pede a senha quando ela está vazia', async () => {
-    await expect(desmarcarExame(desmarcar(''), repositorio('teste'), credenciais)).resolves.toEqual(
-      {
-        feito: false,
-        mensagem: SENHA_VAZIA,
-      },
-    );
+  it('pede os dígitos quando o campo está vazio', async () => {
+    await expect(
+      desmarcarExame(desmarcar(''), repositorio('teste'), profissionais),
+    ).resolves.toEqual({
+      feito: false,
+      mensagem: DIGITOS_VAZIOS,
+    });
   });
 
   it('não desmarca o exame de outro médico', async () => {
     const repository = repositorio(null, { buscarExame: jest.fn(async () => null) });
 
     await expect(
-      desmarcarExame(desmarcar('senhaForte123'), repository, credenciais),
+      desmarcarExame(desmarcar(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({ feito: false, mensagem: EXAME_NAO_ENCONTRADO });
   });
 
@@ -257,7 +274,7 @@ describe('desmarcarExame (#58)', () => {
     const repository = repositorio(null);
 
     await expect(
-      desmarcarExame(desmarcar('senhaForte123'), repository, credenciais),
+      desmarcarExame(desmarcar(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({ feito: false, mensagem: EXAME_SEM_MARCACAO, desatualizado: true });
     expect(repository.desmarcarExame).not.toHaveBeenCalled();
   });
@@ -266,7 +283,7 @@ describe('desmarcarExame (#58)', () => {
     const repository = repositorio('teste', { desmarcarExame: jest.fn(async () => false) });
 
     await expect(
-      desmarcarExame(desmarcar('senhaForte123'), repository, credenciais),
+      desmarcarExame(desmarcar(DIGITOS_DA_ANA), repository, profissionais),
     ).resolves.toEqual({ feito: false, mensagem: EXAME_SEM_MARCACAO, desatualizado: true });
   });
 
@@ -274,9 +291,9 @@ describe('desmarcarExame (#58)', () => {
     const repository = repositorio('teste');
 
     await desmarcarExame(
-      { atendimentoId: 12, profissional: ana, senha: 'senhaForte123' },
+      { atendimentoId: 12, profissional: ana, digitosCpf: DIGITOS_DA_ANA },
       repository,
-      credenciais,
+      profissionais,
     );
 
     expect(repository.desmarcarExame).toHaveBeenCalledWith(12, 7, expect.any(String));
