@@ -1,0 +1,19 @@
+# Preenche a confirmação dos diálogos de marcação. Hoje é a senha; o PR 179 troca a do
+# exame pelos quatro primeiros dígitos do CPF. O fluxo aceita as duas versões.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- runFlow:
+    when:
+      visible: 'CONFIRME COM A SUA SENHA'
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRME COM A SUA SENHA'
+      VALOR: ${output.medico.senha}
+- runFlow:
+    when:
+      visible: 'QUATRO PRIMEIROS D.GITOS.*'
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'QUATRO PRIMEIROS D.GITOS.*'
+      VALOR: ${output.medico.digitosCpf}

@@ -1,0 +1,11 @@
+# Configuração do administrador e gestão das contas dos médicos (TF-68, #119).
+# Termina com a conta da médica desativada.
+# ATENÇÃO: apaga todos os dados do app no aparelho.
+appId: com.hgaldino05.projetounieuro
+name: Administrador
+---
+- runFlow: subflows/cadastro-e-login.yaml
+- runFlow: subflows/sair.yaml
+- runFlow: subflows/configurar-administrador.yaml
+- runFlow: subflows/redefinir-senha-medico.yaml
+- runFlow: subflows/desativar-medico.yaml

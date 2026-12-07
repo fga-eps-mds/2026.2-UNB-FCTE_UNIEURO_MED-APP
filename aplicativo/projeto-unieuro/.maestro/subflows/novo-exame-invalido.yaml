@@ -1,0 +1,48 @@
+# Novo exame com campos vazios e com CPF e data inválidos (TF-29). Não salva nada e
+# volta à lista pelo "voltar" do aparelho.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- tapOn: 'Novo exame'
+- extendedWaitUntil:
+    visible: 'Dados do paciente'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Ir para o termo de consentimento'
+- tapOn: 'Ir para o termo de consentimento'
+- scrollUntilVisible:
+    element: 'Preencha o nome completo\.'
+    direction: UP
+- scrollUntilVisible:
+    element: 'Preencha o CPF\.'
+- scrollUntilVisible:
+    element: 'Preencha a data de nascimento\.'
+- scrollUntilVisible:
+    element: 'Preencha a escolaridade, em anos de estudo\.'
+- assertNotVisible: 'Etapa 2 de 5.*'
+
+- scrollUntilVisible:
+    element: "000\\.000\\.000-00"
+    direction: UP
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.invalido.cpf}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'DD/MM/AAAA'
+- tapOn: 'DD/MM/AAAA'
+- inputText: ${output.invalido.nascimento}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Ir para o termo de consentimento'
+- tapOn: 'Ir para o termo de consentimento'
+- scrollUntilVisible:
+    element: 'Informe um CPF válido\.'
+    direction: UP
+- scrollUntilVisible:
+    element: 'Informe uma data que exista, no formato DD/MM/AAAA\.'
+- assertNotVisible: 'Etapa 2 de 5.*'
+
+- back
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 15000

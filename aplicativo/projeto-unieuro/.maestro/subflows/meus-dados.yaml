@@ -1,0 +1,59 @@
+# Configurações e edição dos dados do médico (TF-08, TF-09, TF-10, TF-13).
+# Começa e termina na lista de pacientes.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- tapOn: 'Configurações'
+- extendedWaitUntil:
+    visible: 'Meus dados'
+    timeout: 15000
+# Numa segunda rodada o nome já está editado.
+- assertVisible: '${output.medico.nome}( Editada)?'
+- assertVisible: '.*e2e@med\.test.*'
+- assertVisible: '.*12345/DF.*'
+- tapOn: 'Editar dados'
+- extendedWaitUntil:
+    visible: 'Editar meus dados'
+    timeout: 15000
+
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOME COMPLETO'
+      VALOR: ${output.medico.nomeEditado}
+- hideKeyboard
+# Com a senha errada, nada muda.
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRME COM A SUA SENHA ATUAL'
+      VALOR: ${output.invalido.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Salvar'
+- tapOn: 'Salvar'
+- extendedWaitUntil:
+    visible: 'A senha atual não confere\.'
+    timeout: 180000
+
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRME COM A SUA SENHA ATUAL'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Salvar'
+- tapOn: 'Salvar'
+- extendedWaitUntil:
+    visible: 'Dados atualizados\..*'
+    timeout: 180000
+
+- tapOn: 'Voltar para as configurações'
+- extendedWaitUntil:
+    visible: '${output.medico.nomeEditado}'
+    timeout: 15000
+- tapOn: 'Voltar para o início'
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 15000

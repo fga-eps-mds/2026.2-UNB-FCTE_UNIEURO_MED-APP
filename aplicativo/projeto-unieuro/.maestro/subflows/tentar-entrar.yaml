@@ -1,0 +1,22 @@
+# Reabre o app e tenta entrar com EMAIL e SENHA. Não espera o resultado: quem chama
+# confere se entrou ou se apareceu o erro.
+appId: com.hgaldino05.projetounieuro
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
+- tapOn: "nome@instituicao\\.br"
+- inputText: ${EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "\\*{6}"
+- tapOn: "\\*{6}"
+- inputText: ${SENHA}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'ENTRAR'
+- tapOn: 'ENTRAR'
+- runFlow: recusar-salvar-senha.yaml

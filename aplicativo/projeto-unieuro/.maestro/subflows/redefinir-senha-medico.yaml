@@ -1,0 +1,34 @@
+# O administrador redefine a senha da médica, que entra com a senha nova (TF-68, #119).
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- runFlow: entrar-como-admin.yaml
+- scrollUntilVisible:
+    element: 'Redefinir a senha de ${output.medico.nome}'
+- tapOn: 'Redefinir a senha de ${output.medico.nome}'
+- extendedWaitUntil:
+    visible: 'Redefinir a senha de ${output.medico.nome}\?'
+    timeout: 5000
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOVA SENHA'
+      VALOR: ${output.medico.senhaNova}
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRMAR NOVA SENHA'
+      VALOR: ${output.medico.senhaNova}
+- tapOn: 'Salvar nova senha'
+- extendedWaitUntil:
+    visible: 'A senha de ${output.medico.nome} foi redefinida\..*'
+    timeout: 180000
+
+- runFlow:
+    file: tentar-entrar.yaml
+    env:
+      EMAIL: ${output.medico.email}
+      SENHA: ${output.medico.senhaNova}
+- extendedWaitUntil:
+    visible: 'Seus pacientes'
+    timeout: 180000

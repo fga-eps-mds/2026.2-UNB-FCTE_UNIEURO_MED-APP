@@ -1,0 +1,13 @@
+# Apaga e preenche um campo pelo rótulo. Recebe CAMPO e VALOR.
+# O rótulo aparece duas vezes: no texto acima do campo e na descrição do próprio campo.
+# O Maestro numera os dois de cima para baixo, então o campo é o índice 1.
+# Não esconde o teclado: num diálogo, o "voltar" fecharia a janela.
+appId: com.hgaldino05.projetounieuro
+---
+- scrollUntilVisible:
+    element: '${CAMPO}'
+- tapOn:
+    text: '${CAMPO}'
+    index: 1
+- eraseText
+- inputText: ${VALOR}

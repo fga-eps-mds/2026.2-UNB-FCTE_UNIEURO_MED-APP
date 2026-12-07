@@ -1,0 +1,27 @@
+# O administrador desativa a conta da médica, que não entra mais (TF-68, #119).
+# Deixa a médica sem acesso: os outros fluxos recomeçam pelo cadastro.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- runFlow: entrar-como-admin.yaml
+- scrollUntilVisible:
+    element: 'Desativar a conta de ${output.medico.nome}'
+- tapOn: 'Desativar a conta de ${output.medico.nome}'
+- extendedWaitUntil:
+    visible: 'Desativar a conta de ${output.medico.nome}\?'
+    timeout: 5000
+- tapOn: 'Desativar conta'
+- extendedWaitUntil:
+    visible: 'A conta de ${output.medico.nome} foi desativada\..*'
+    timeout: 15000
+- assertVisible: '${output.medico.nome}, CRM .*, Desativada, .*'
+
+- runFlow:
+    file: tentar-entrar.yaml
+    env:
+      EMAIL: ${output.medico.email}
+      SENHA: ${output.medico.senhaNova}
+- extendedWaitUntil:
+    visible: 'E-mail ou senha inválidos\.'
+    timeout: 180000
+- assertNotVisible: 'Seus pacientes'

@@ -1,0 +1,73 @@
+# "Esqueci minha senha" com o CRM errado e depois com os dados certos (TF-62, TF-63,
+# TF-64). Volta à senha de sempre e entra com ela.
+# Cinco tentativas erradas bloqueiam a recuperação por 15 minutos: cada rodada gasta uma.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
+- scrollUntilVisible:
+    element: 'ESQUECI MINHA SENHA'
+- tapOn: 'ESQUECI MINHA SENHA'
+- extendedWaitUntil:
+    visible: 'Criar uma nova senha'
+    timeout: 15000
+
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.medico.cpf}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CRM COM UF'
+      VALOR: '99999/DF'
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOVA SENHA'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRMAR NOVA SENHA'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Criar nova senha'
+- tapOn: 'Criar nova senha'
+- extendedWaitUntil:
+    visible: 'Não foi possível confirmar a sua identidade\..*'
+    timeout: 180000
+
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CRM COM UF'
+      VALOR: ${output.medico.crm}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOVA SENHA'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRMAR NOVA SENHA'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Criar nova senha'
+- tapOn: 'Criar nova senha'
+- extendedWaitUntil:
+    visible: 'Senha alterada\. Entre com sua nova senha\.'
+    timeout: 180000
+- tapOn: 'Voltar para o login'
+- runFlow: entrar.yaml

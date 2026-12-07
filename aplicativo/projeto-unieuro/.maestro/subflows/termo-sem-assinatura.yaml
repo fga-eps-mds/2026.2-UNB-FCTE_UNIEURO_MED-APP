@@ -1,0 +1,41 @@
+# Como termo.yaml, mas antes de assinar toca em "Assinar e iniciar" e confere que o
+# exame não começa sem a assinatura (TF-31).
+appId: com.hgaldino05.projetounieuro
+---
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Uso das imagens: Sim'
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: 'Uso das imagens: Sim'
+- repeat:
+    times: 8
+    while:
+      notVisible: 'Uso futuro: Sim'
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 55%
+          duration: 800
+- tapOn: 'Uso futuro: Sim'
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          start: 75%, 70%
+          end: 75%, 45%
+          duration: 800
+
+- tapOn: 'Assinar e iniciar'
+- waitForAnimationToEnd
+- assertVisible: 'Área de assinatura'
+- assertNotVisible: 'Tarefa 1 de 3'
+
+- swipe:
+    from: 'Área de assinatura'
+    direction: RIGHT
+- tapOn: 'Assinar e iniciar'

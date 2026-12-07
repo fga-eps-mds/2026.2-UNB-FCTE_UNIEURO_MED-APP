@@ -1,0 +1,26 @@
+# Login com campos vazios e com senha errada (TF-16). Não entra no app.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
+- scrollUntilVisible:
+    element: 'ENTRAR'
+- tapOn: 'ENTRAR'
+- assertVisible: 'Preencha o e-mail\.'
+- assertVisible: 'Preencha a senha\.'
+
+- runFlow:
+    file: tentar-entrar.yaml
+    env:
+      EMAIL: ${output.medico.email}
+      SENHA: ${output.invalido.senha}
+# A conferência da senha é lenta de propósito: num aparelho antigo leva dezenas de segundos.
+- extendedWaitUntil:
+    visible: 'E-mail ou senha inválidos\.'
+    timeout: 180000
+- assertNotVisible: 'Seus pacientes'
