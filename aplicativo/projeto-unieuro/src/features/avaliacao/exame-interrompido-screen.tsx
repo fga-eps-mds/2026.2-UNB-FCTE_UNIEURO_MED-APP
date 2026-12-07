@@ -2,6 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackMessage } from '@/features/auth/feedback-message';
@@ -177,104 +178,109 @@ export default function ExameInterrompidoScreen({
         <Text style={styles.barraEstado}>{TITULO_INTERROMPIDO}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.conteudo}>
-        <View style={styles.cartao}>
-          <Text accessibilityRole="header" style={styles.cartaoTitulo}>
-            {TITULO_INTERROMPIDO}
-          </Text>
+      <AreaDoTeclado>
+        <ScrollView contentContainerStyle={styles.conteudo}>
+          <View style={styles.cartao}>
+            <Text accessibilityRole="header" style={styles.cartaoTitulo}>
+              {TITULO_INTERROMPIDO}
+            </Text>
 
-          {carga.estado === 'carregando' && <ActivityIndicator size="large" />}
-          {carga.estado === 'falhou' && (
-            <FeedbackMessage kind="error" message={FALHA_AO_CARREGAR} />
-          )}
-          {exame && (
-            <>
-              <Item
-                icone="check"
-                texto={
-                  exame.motivo
-                    ? `Desistência registrada. Motivo: ${ROTULO_MOTIVO[exame.motivo]}.`
-                    : 'Desistência registrada, sem motivo informado.'
-                }
-              />
-              <Item icone="check" texto={descreverTarefa(exame.tarefa)} />
-              <Item
-                icone="check"
-                texto={`${exame.tarefasGravadas.length} de ${TOTAL_TAREFAS} desenhos salvos`}
-              />
-              <Item icone="information" texto={SEM_ANALISE} />
-            </>
-          )}
+            {carga.estado === 'carregando' && <ActivityIndicator size="large" />}
+            {carga.estado === 'falhou' && (
+              <FeedbackMessage kind="error" message={FALHA_AO_CARREGAR} />
+            )}
+            {exame && (
+              <>
+                <Item
+                  icone="check"
+                  texto={
+                    exame.motivo
+                      ? `Desistência registrada. Motivo: ${ROTULO_MOTIVO[exame.motivo]}.`
+                      : 'Desistência registrada, sem motivo informado.'
+                  }
+                />
+                <Item icone="check" texto={descreverTarefa(exame.tarefa)} />
+                <Item
+                  icone="check"
+                  texto={`${exame.tarefasGravadas.length} de ${TOTAL_TAREFAS} desenhos salvos`}
+                />
+                <Item icone="information" texto={SEM_ANALISE} />
+              </>
+            )}
 
-          <Text style={styles.aviso}>{AVISO_LOCAL}</Text>
+            <Text style={styles.aviso}>{AVISO_LOCAL}</Text>
 
-          {falhaRetomada && <FeedbackMessage kind="error" message={FALHA_AO_RETOMAR} />}
+            {falhaRetomada && <FeedbackMessage kind="error" message={FALHA_AO_RETOMAR} />}
 
-          {confirmando ? (
-            <>
-              <Text style={styles.rotulo} nativeID="cpf-profissional-interrompido">
-                Quatro primeiros dígitos do CPF
-              </Text>
-              <TextInput
-                accessibilityLabel="Quatro primeiros dígitos do CPF"
-                accessibilityLabelledBy="cpf-profissional-interrompido"
-                autoFocus
-                inputMode="numeric"
-                keyboardType="number-pad"
-                maxLength={4}
-                onChangeText={(texto) => {
-                  setDigitos(texto.replace(/\D/g, '').slice(0, 4));
-                  setErro(null);
-                }}
-                onSubmitEditing={confirmar}
-                secureTextEntry
-                style={styles.campo}
-                value={digitos}
-              />
-              {erro && <FeedbackMessage kind="error" message={erro} />}
+            {confirmando ? (
+              <>
+                <Text style={styles.rotulo} nativeID="cpf-profissional-interrompido">
+                  Quatro primeiros dígitos do CPF
+                </Text>
+                <TextInput
+                  accessibilityLabel="Quatro primeiros dígitos do CPF"
+                  accessibilityLabelledBy="cpf-profissional-interrompido"
+                  autoFocus
+                  inputMode="numeric"
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  onChangeText={(texto) => {
+                    setDigitos(texto.replace(/\D/g, '').slice(0, 4));
+                    setErro(null);
+                  }}
+                  onSubmitEditing={confirmar}
+                  secureTextEntry
+                  style={styles.campo}
+                  value={digitos}
+                />
+                {erro && <FeedbackMessage kind="error" message={erro} />}
+                <View style={styles.acoes}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={cancelar}
+                    style={({ pressed }) => [
+                      styles.botaoSecundario,
+                      pressed && styles.pressionado,
+                    ]}>
+                    <Text style={styles.botaoSecundarioTexto}>Cancelar</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ busy: conferindo, disabled: conferindo }}
+                    disabled={conferindo}
+                    onPress={confirmar}
+                    style={({ pressed }) => [styles.botaoPrincipal, pressed && styles.pressionado]}>
+                    <Text style={styles.botaoPrincipalTexto}>
+                      {conferindo ? 'Conferindo...' : 'Confirmar'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
               <View style={styles.acoes}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={cancelar}
+                  onPress={() => setConfirmando(true)}
                   style={({ pressed }) => [styles.botaoSecundario, pressed && styles.pressionado]}>
-                  <Text style={styles.botaoSecundarioTexto}>Cancelar</Text>
+                  <Text style={styles.botaoSecundarioTexto}>{BOTAO_PROFISSIONAL}</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ busy: conferindo, disabled: conferindo }}
-                  disabled={conferindo}
-                  onPress={confirmar}
-                  style={({ pressed }) => [styles.botaoPrincipal, pressed && styles.pressionado]}>
-                  <Text style={styles.botaoPrincipalTexto}>
-                    {conferindo ? 'Conferindo...' : 'Confirmar'}
-                  </Text>
+                  accessibilityState={{ busy: retomando, disabled: !podeRetomar || retomando }}
+                  disabled={!podeRetomar || retomando}
+                  onPress={retomarExame}
+                  style={({ pressed }) => [
+                    styles.botaoPrincipal,
+                    (!podeRetomar || retomando) && styles.desabilitado,
+                    pressed && styles.pressionado,
+                  ]}>
+                  <Text style={styles.botaoPrincipalTexto}>{BOTAO_RETOMAR}</Text>
                 </Pressable>
               </View>
-            </>
-          ) : (
-            <View style={styles.acoes}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setConfirmando(true)}
-                style={({ pressed }) => [styles.botaoSecundario, pressed && styles.pressionado]}>
-                <Text style={styles.botaoSecundarioTexto}>{BOTAO_PROFISSIONAL}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: retomando, disabled: !podeRetomar || retomando }}
-                disabled={!podeRetomar || retomando}
-                onPress={retomarExame}
-                style={({ pressed }) => [
-                  styles.botaoPrincipal,
-                  (!podeRetomar || retomando) && styles.desabilitado,
-                  pressed && styles.pressionado,
-                ]}>
-                <Text style={styles.botaoPrincipalTexto}>{BOTAO_RETOMAR}</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-      </ScrollView>
+            )}
+          </View>
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

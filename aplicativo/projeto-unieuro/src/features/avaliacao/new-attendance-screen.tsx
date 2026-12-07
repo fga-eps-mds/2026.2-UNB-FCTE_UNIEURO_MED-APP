@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -13,6 +11,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -223,9 +222,7 @@ export default function NewAttendanceScreen({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AreaDoTeclado>
         <ScrollView
           onLayout={({ nativeEvent }) => {
             const { width, height } = nativeEvent.layout;
@@ -334,7 +331,7 @@ export default function NewAttendanceScreen({
             </Pressable>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AreaDoTeclado>
 
       <CpfJaCadastrado
         patient={existingPatient}

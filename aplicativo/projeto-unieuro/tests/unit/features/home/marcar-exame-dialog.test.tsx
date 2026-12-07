@@ -1,4 +1,5 @@
-import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent, within } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 
 import {
   CPF_NAO_CONFERE_MARCAR,
@@ -49,6 +50,16 @@ describe('MarcarExameDialog (#58)', () => {
     expect(
       screen.getByText('A marcação fica registrada com o tipo, a data, a hora e o profissional.'),
     ).toBeOnTheScreen();
+  });
+
+  it('com o teclado aberto, os dígitos do CPF e os botões ficam no cartão que rola e aceita o toque (#177)', () => {
+    renderDialog();
+
+    const rolagem = screen.UNSAFE_getByType(ScrollView);
+    expect(rolagem.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(within(rolagem).getByLabelText(ROTULO_CPF)).toBeOnTheScreen();
+    expect(within(rolagem).getByRole('button', { name: 'Marcar exame' })).toBeOnTheScreen();
+    expect(within(rolagem).getByRole('button', { name: 'Cancelar' })).toBeOnTheScreen();
   });
 
   it('Cenário: marcar um exame: confirma o tipo com os dígitos do CPF e avisa a tela', async () => {

@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { createLoginStyles, getLoginLayout } from '@/features/auth/login.styles';
@@ -110,9 +110,7 @@ export default function LoginScreen({ repository }: LoginScreenProps) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AreaDoTeclado>
         <ScrollView
           onLayout={({ nativeEvent }) => {
             const { width: measuredWidth, height: measuredHeight } = nativeEvent.layout;
@@ -266,7 +264,7 @@ export default function LoginScreen({ repository }: LoginScreenProps) {
             <Text style={styles.footnote}>ACESSO RESTRITO A PROFISSIONAIS DE SAUDE</Text>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }
