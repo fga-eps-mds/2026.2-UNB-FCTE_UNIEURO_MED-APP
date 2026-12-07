@@ -1,5 +1,5 @@
-# Preenche a confirmação dos diálogos de marcação. Hoje é a senha; o PR 179 troca a do
-# exame pelos quatro primeiros dígitos do CPF. O fluxo aceita as duas versões.
+# Preenche a confirmação dos diálogos de marcação: o do exame pede os quatro primeiros
+# dígitos do CPF (#175) e o do paciente pede a senha. Preenche o campo que estiver na tela.
 appId: com.hgaldino05.projetounieuro
 ---
 - runScript: ../scripts/dados.js
