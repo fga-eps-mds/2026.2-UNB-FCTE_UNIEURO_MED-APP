@@ -6,7 +6,7 @@ computador e controla o aparelho pelo cabo USB, por cima do APK instalado.
 > **Atenção: os testes apagam todos os dados do MED no aparelho.** Só rode em um
 > aparelho que tenha apenas dados de teste. Nunca em um com atendimento real.
 
-## 1. Situação em 29/11/2026
+## 1. Situação em 07/12/2026
 
 | Fluxo                    | Emulador de tablet (Android 14) | Moto X4 (Android 9), 28/11  | Tablet, 29/11 |
 | ------------------------ | ------------------------------- | --------------------------- | ------------- |
@@ -15,9 +15,9 @@ computador e controla o aparelho pelo cabo USB, por cima do APK instalado.
 | Recusa do termo          | Passou                          | Não rodado                  | Passou        |
 | Responsável legal assina | Passou                          | Não rodado                  | Passou        |
 | Validações do exame      | Passou                          | Não rodado                  | Não rodado    |
-| Marcação                 | Falhou no paciente (ajustado)   | Não rodado                  | Não rodado    |
-| Conta e acesso           | Falhou (teste ajustado)         | Não rodado                  | Não rodado    |
-| Administrador            | Falhou na senha (ajustado)      | Não rodado                  | Não rodado    |
+| Marcação                 | Passou                          | Não rodado                  | Não rodado    |
+| Conta e acesso           | Passou                          | Não rodado                  | Não rodado    |
+| Administrador            | Passou                          | Não rodado                  | Não rodado    |
 
 No emulador (1280 x 800), os quatro fluxos passaram, incluindo a análise do modelo, o
 resultado e a situação "Concluído"
@@ -28,10 +28,10 @@ ele fica ao lado de "Senha" e o toque voltava ao primeiro campo. Depois da corre
 os testes passaram no tablet em 29/11.
 
 Os quatro últimos fluxos foram escritos em 06/12/2026 a partir do código da `develop` e
-rodaram quatro vezes na esteira em 07/12. Os quatro antigos passaram em todas (a terceira
-parou antes, num travamento do launcher do emulador). As validações passaram na segunda,
-e a marcação do exame e a configuração do administrador, na quarta. As paradas do teste
-foram ajustadas:
+rodaram cinco vezes na esteira em 07/12. Os quatro antigos passaram em todas (a terceira
+parou antes, num travamento do launcher do emulador). Na quinta, os oito fluxos passaram
+inteiros ([execução](https://github.com/fga-eps-mds/2026.2-UNB-FCTE_UNIEURO_MED-APP/actions/runs/47890231404)).
+As paradas das execuções anteriores eram do teste, não do app, e foram ajustadas:
 
 - **Termo:** as rolagens deixavam um traço no quadro, e "Assinar e iniciar" ficava
   habilitado. Agora o quadro é limpo antes de conferir o botão.
@@ -47,8 +47,6 @@ foram ajustadas:
 - **Diálogos com campo:** com o teclado aberto, o diálogo sobe, e o campo seguinte e os
   botões ficam atrás do teclado. Depois de preencher, o fluxo toca no rótulo do campo, o
   que fecha o teclado sem fechar o diálogo (`subflows/preencher-campo-no-dialogo.yaml`).
-
-Os dois últimos ajustes ainda não rodaram.
 
 Os fluxos novos cobrem:
 
