@@ -1,5 +1,9 @@
 # Preenche a confirmação dos diálogos de marcação: o do exame pede os quatro primeiros
 # dígitos do CPF (#175) e o do paciente pede a senha. Preenche o campo que estiver na tela.
+# Recebe TITULO, o título do diálogo. Com o teclado aberto, o diálogo sobe e as rolagens a
+# partir do centro da tela caem no teclado. Um toque no título fecha o teclado sem fechar o
+# diálogo, porque ele fica num ScrollView com keyboardShouldPersistTaps="handled". O
+# hideKeyboard não serve: no Android ele aperta "voltar", que fecharia o diálogo.
 appId: com.hgaldino05.projetounieuro
 ---
 - runScript: ../scripts/dados.js
@@ -17,3 +21,4 @@ appId: com.hgaldino05.projetounieuro
     env:
       CAMPO: 'QUATRO PRIMEIROS D.GITOS.*'
       VALOR: ${output.medico.digitosCpf}
+- tapOn: '${TITULO}'
