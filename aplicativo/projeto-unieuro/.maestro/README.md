@@ -14,10 +14,10 @@ computador e controla o aparelho pelo cabo USB, por cima do APK instalado.
 | Desistência e retomada   | Passou                          | Parou na confirmação do CPF | Passou        |
 | Recusa do termo          | Passou                          | Não rodado                  | Passou        |
 | Responsável legal assina | Passou                          | Não rodado                  | Passou        |
-| Validações do exame      | Não rodado                      | Não rodado                  | Não rodado    |
-| Marcação                 | Não rodado                      | Não rodado                  | Não rodado    |
-| Conta e acesso           | Não rodado                      | Não rodado                  | Não rodado    |
-| Administrador            | Não rodado                      | Não rodado                  | Não rodado    |
+| Validações do exame      | Passou                          | Não rodado                  | Não rodado    |
+| Marcação                 | Falhou (teste ajustado)         | Não rodado                  | Não rodado    |
+| Conta e acesso           | Falhou (teste ajustado)         | Não rodado                  | Não rodado    |
+| Administrador            | Falhou (teste ajustado)         | Não rodado                  | Não rodado    |
 
 No emulador (1280 x 800), os quatro fluxos passaram, incluindo a análise do modelo, o
 resultado e a situação "Concluído"
@@ -27,18 +27,25 @@ No primeiro teste em tablet, o cadastro parava no campo "Confirmar senha", porqu
 ele fica ao lado de "Senha" e o toque voltava ao primeiro campo. Depois da correção,
 os testes passaram no tablet em 29/11.
 
-Os quatro últimos fluxos foram escritos em 06/12/2026 a partir do código da `develop`.
-Na primeira execução na esteira, em 07/12, os quatro antigos passaram e os quatro novos
-pararam. Três paradas eram do teste e foram ajustadas, ainda sem nova execução:
+Os quatro últimos fluxos foram escritos em 06/12/2026 a partir do código da `develop` e
+rodaram duas vezes na esteira em 07/12. Os quatro antigos passaram nas duas, e as
+validações passaram na segunda. As paradas do teste foram ajustadas:
 
 - **Termo:** as rolagens deixavam um traço no quadro, e "Assinar e iniciar" ficava
   habilitado. Agora o quadro é limpo antes de conferir o botão.
-- **Marcação:** com o teclado aberto, "Marcar exame" saía da área visível do diálogo.
-  Agora o fluxo rola o diálogo até o botão.
-- **Conta:** o login depois da senha errada digitava por cima dos campos preenchidos.
-  Agora o app é reaberto antes.
+- **Login da conta:** depois da senha errada, o login digitava por cima dos campos
+  preenchidos. Agora o app é reaberto antes.
+- **Diálogos de marcação e de redefinir senha:** com o teclado aberto, o diálogo sobe e as
+  rolagens caem no teclado. Agora o fluxo toca no título do diálogo, o que fecha o teclado
+  sem fechar o diálogo.
+- **Senha digitada de novo:** o `eraseText` apaga a partir do cursor, que pode ficar no
+  meio do texto. Depois de um erro, os fluxos de meus dados e de recuperação da senha
+  reabrem a tela, com os campos vazios, em vez de apagar o campo.
+- **Administrador:** depois de criar a senha, o app volta ao login, e o administrador
+  entra de novo com a senha nova. O teste esperava a tela inicial direto. Agora ele espera
+  o login e entra.
 
-A quarta parada, no administrador, é do app (problema E, na seção 9).
+Os três últimos ajustes ainda não rodaram.
 
 Os fluxos novos cobrem:
 
@@ -351,19 +358,6 @@ Causa provável, não isolada: PBKDF2 com 100 mil iterações em JavaScript
 
 A janela "Salvar senha em Google?" aparece depois do cadastro. Em um tablet com
 conta Google, tocar em "Salvar" tira a credencial do aparelho.
-
-### E. O administrador volta ao login depois de criar a senha
-
-No primeiro acesso, depois de "Salvar e continuar", o app abre a tela inicial e logo
-volta ao login. A senha nova fica salva, e o administrador entra com ela em seguida.
-
-- Visto na esteira em 07/12/2026, no fluxo `administrador`, parte
-  `configurar-administrador`.
-- Causa: em `trocar-senha-provisoria-screen.tsx`, `completePasswordChange()` esvazia a
-  troca pendente, e o efeito que manda ao login quando não há troca pendente roda depois
-  do `router.replace('/menu')`. Um teste de unidade com a sessão de verdade mostra as
-  duas navegações, `/menu` e depois `/`.
-- O teste espera a tela inicial, que é o comportamento certo, e falha até a correção.
 
 ## 10. O que anotar e devolver
 
