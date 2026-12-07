@@ -27,8 +27,20 @@ No primeiro teste em tablet, o cadastro parava no campo "Confirmar senha", porqu
 ele fica ao lado de "Senha" e o toque voltava ao primeiro campo. Depois da correção,
 os testes passaram no tablet em 29/11.
 
-Os quatro últimos fluxos foram escritos em 06/12/2026 a partir do código da `develop` e
-ainda não rodaram em aparelho nem na esteira. Eles cobrem:
+Os quatro últimos fluxos foram escritos em 06/12/2026 a partir do código da `develop`.
+Na primeira execução na esteira, em 07/12, os quatro antigos passaram e os quatro novos
+pararam. Três paradas eram do teste e foram ajustadas, ainda sem nova execução:
+
+- **Termo:** as rolagens deixavam um traço no quadro, e "Assinar e iniciar" ficava
+  habilitado. Agora o quadro é limpo antes de conferir o botão.
+- **Marcação:** com o teclado aberto, "Marcar exame" saía da área visível do diálogo.
+  Agora o fluxo rola o diálogo até o botão.
+- **Conta:** o login depois da senha errada digitava por cima dos campos preenchidos.
+  Agora o app é reaberto antes.
+
+A quarta parada, no administrador, é do app (problema E, na seção 9).
+
+Os fluxos novos cobrem:
 
 | Fluxo               | Cenários                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -339,6 +351,19 @@ Causa provável, não isolada: PBKDF2 com 100 mil iterações em JavaScript
 
 A janela "Salvar senha em Google?" aparece depois do cadastro. Em um tablet com
 conta Google, tocar em "Salvar" tira a credencial do aparelho.
+
+### E. O administrador volta ao login depois de criar a senha
+
+No primeiro acesso, depois de "Salvar e continuar", o app abre a tela inicial e logo
+volta ao login. A senha nova fica salva, e o administrador entra com ela em seguida.
+
+- Visto na esteira em 07/12/2026, no fluxo `administrador`, parte
+  `configurar-administrador`.
+- Causa: em `trocar-senha-provisoria-screen.tsx`, `completePasswordChange()` esvazia a
+  troca pendente, e o efeito que manda ao login quando não há troca pendente roda depois
+  do `router.replace('/menu')`. Um teste de unidade com a sessão de verdade mostra as
+  duas navegações, `/menu` e depois `/`.
+- O teste espera a tela inicial, que é o comportamento certo, e falha até a correção.
 
 ## 10. O que anotar e devolver
 
