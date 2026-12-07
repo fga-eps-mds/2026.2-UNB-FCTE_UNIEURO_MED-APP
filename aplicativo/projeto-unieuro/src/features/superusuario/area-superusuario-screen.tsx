@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/session';
@@ -78,28 +79,30 @@ export default function AreaSuperusuarioScreen({
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[home.body, local.rolavel, isWide && home.bodyWide]}>
-        <View style={home.titleRow}>
-          <View style={home.titleBlock}>
-            <Text accessibilityRole="header" style={home.title}>
-              {TITULO_AREA}
-            </Text>
-            <Text style={home.subtitle}>{SUBTITULO_AREA}</Text>
+      <AreaDoTeclado>
+        <ScrollView contentContainerStyle={[home.body, local.rolavel, isWide && home.bodyWide]}>
+          <View style={home.titleRow}>
+            <View style={home.titleBlock}>
+              <Text accessibilityRole="header" style={home.title}>
+                {TITULO_AREA}
+              </Text>
+              <Text style={home.subtitle}>{SUBTITULO_AREA}</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={home.toolbarActions}>
-          {/* A tela inicial do superusuário já lista os pacientes de todos os médicos (#49). */}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.dismissTo('/menu')}
-            style={({ pressed }) => [home.outlineButton, pressed && home.pressed]}>
-            <Text style={home.outlineButtonText}>{BOTAO_EXAMES_DE_TODOS}</Text>
-          </Pressable>
-        </View>
+          <View style={home.toolbarActions}>
+            {/* A tela inicial do superusuário já lista os pacientes de todos os médicos (#49). */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.dismissTo('/menu')}
+              style={({ pressed }) => [home.outlineButton, pressed && home.pressed]}>
+              <Text style={home.outlineButtonText}>{BOTAO_EXAMES_DE_TODOS}</Text>
+            </Pressable>
+          </View>
 
-        {children}
-      </ScrollView>
+          {children}
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

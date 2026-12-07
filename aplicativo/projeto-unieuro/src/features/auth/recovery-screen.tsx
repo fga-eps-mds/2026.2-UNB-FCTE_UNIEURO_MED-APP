@@ -3,8 +3,6 @@ import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -12,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackMessage } from '@/features/auth/feedback-message';
@@ -83,9 +82,7 @@ export default function RecoveryScreen({ repository, attemptsStore }: Props) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AreaDoTeclado>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
@@ -208,7 +205,7 @@ export default function RecoveryScreen({ repository, attemptsStore }: Props) {
             <Text style={styles.help}>Tudo acontece no tablet, sem internet.</Text>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

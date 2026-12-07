@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -99,48 +100,54 @@ export default function TermoConsentimentoScreen({
         )}
         <Text style={styles.etapa}>{ETAPA_CONSENTIMENTO}</Text>
       </View>
-      <View
-        // A chave força o layout a ser refeito ao girar o tablet.
-        key={layout.duasColunas ? 'horizontal' : 'vertical'}
-        style={[styles.corpo, margem, layout.duasColunas && styles.corpoDuasColunas]}>
-        <TermoConsentimento styles={styles} termo={termo} layoutLateral={layout.duasColunas} />
-        <View style={[styles.painel, layout.duasColunas && styles.painelLateral]}>
-          <ScrollView
-            accessibilityLabel="Escolhas, declaração e assinatura"
-            contentContainerStyle={styles.painelConteudo}
-            keyboardShouldPersistTaps="handled"
-            style={[styles.painelRolagem, layout.duasColunas && styles.painelRolagemLateral]}>
-            <UsoDadosPesquisaEscolha
-              styles={styles}
-              valores={escolhasPesquisa}
-              onChange={setEscolhasPesquisa}
-            />
-            <View style={styles.cartaoDecisao}>
-              <Text accessibilityRole="header" style={styles.declaracaoTitulo}>
-                Declaração de consentimento
-              </Text>
-              <Text style={styles.declaracao}>{termo.declaracao}</Text>
-              <QuemAssinaEscolha onChange={escolherQuemAssina} styles={styles} valor={quemAssina} />
-              {responsavelAssina && (
-                <CpfResponsavelCampo
-                  onChange={setCpfResponsavelTexto}
+      <AreaDoTeclado>
+        <View
+          // A chave força o layout a ser refeito ao girar o tablet.
+          key={layout.duasColunas ? 'horizontal' : 'vertical'}
+          style={[styles.corpo, margem, layout.duasColunas && styles.corpoDuasColunas]}>
+          <TermoConsentimento styles={styles} termo={termo} layoutLateral={layout.duasColunas} />
+          <View style={[styles.painel, layout.duasColunas && styles.painelLateral]}>
+            <ScrollView
+              accessibilityLabel="Escolhas, declaração e assinatura"
+              contentContainerStyle={styles.painelConteudo}
+              keyboardShouldPersistTaps="handled"
+              style={[styles.painelRolagem, layout.duasColunas && styles.painelRolagemLateral]}>
+              <UsoDadosPesquisaEscolha
+                styles={styles}
+                valores={escolhasPesquisa}
+                onChange={setEscolhasPesquisa}
+              />
+              <View style={styles.cartaoDecisao}>
+                <Text accessibilityRole="header" style={styles.declaracaoTitulo}>
+                  Declaração de consentimento
+                </Text>
+                <Text style={styles.declaracao}>{termo.declaracao}</Text>
+                <QuemAssinaEscolha
+                  onChange={escolherQuemAssina}
                   styles={styles}
-                  valor={cpfResponsavelTexto}
+                  valor={quemAssina}
                 />
-              )}
-              {assinatura}
+                {responsavelAssina && (
+                  <CpfResponsavelCampo
+                    onChange={setCpfResponsavelTexto}
+                    styles={styles}
+                    valor={cpfResponsavelTexto}
+                  />
+                )}
+                {assinatura}
+              </View>
+            </ScrollView>
+            <View style={styles.rodape}>
+              {acoes({
+                quemAssina,
+                cpfResponsavel,
+                versaoTermo: termo.versao,
+                ...escolhasPesquisa,
+              })}
             </View>
-          </ScrollView>
-          <View style={styles.rodape}>
-            {acoes({
-              quemAssina,
-              cpfResponsavel,
-              versaoTermo: termo.versao,
-              ...escolhasPesquisa,
-            })}
           </View>
         </View>
-      </View>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

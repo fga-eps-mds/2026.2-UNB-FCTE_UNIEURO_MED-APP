@@ -87,6 +87,10 @@ export function createAccountFormStyles(theme: ThemeColors) {
       borderRadius: 20,
       backgroundColor: theme.surface,
     },
+    // Diálogo com campo (#177): o cartão não passa da tela e o conteúdo rola dentro dele,
+    // para o campo e os botões continuarem alcançáveis com o teclado aberto.
+    dialogRolavel: { maxHeight: '90%', padding: 0 },
+    dialogConteudo: { gap: 16, padding: 32 },
     dialogTitle: { color: theme.text, fontFamily: FontFamilies.bold, fontSize: 22 },
     dialogText: {
       color: theme.textSecondary,

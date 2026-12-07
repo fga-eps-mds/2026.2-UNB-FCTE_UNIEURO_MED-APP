@@ -8,6 +8,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -106,70 +107,72 @@ export default function TrocarSenhaProvisoriaScreen({
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, isWide && styles.contentWide]}
-        keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={styles.title}>
-          Crie a sua senha
-        </Text>
-        <Text style={form.subtitle}>
-          Você entrou com a senha provisória da configuração do tablet. Para continuar, crie a sua
-          senha. Daqui em diante, entre sempre com ela.
-        </Text>
+      <AreaDoTeclado>
+        <ScrollView
+          contentContainerStyle={[styles.content, isWide && styles.contentWide]}
+          keyboardShouldPersistTaps="handled">
+          <Text accessibilityRole="header" style={styles.title}>
+            Crie a sua senha
+          </Text>
+          <Text style={form.subtitle}>
+            Você entrou com a senha provisória da configuração do tablet. Para continuar, crie a sua
+            senha. Daqui em diante, entre sempre com ela.
+          </Text>
 
-        <View style={styles.card}>
-          <FormField
-            styles={form}
-            label="SENHA PROVISÓRIA"
-            secureTextEntry
-            autoComplete="current-password"
-            value={valores.currentPassword}
-            onChangeText={editar('currentPassword')}
-            error={erros.currentPassword}
-          />
-          <View style={form.row}>
+          <View style={styles.card}>
             <FormField
               styles={form}
-              label="NOVA SENHA"
-              containerStyle={form.rowItem}
+              label="SENHA PROVISÓRIA"
               secureTextEntry
-              autoComplete="new-password"
-              value={valores.newPassword}
-              onChangeText={editar('newPassword')}
-              error={erros.newPassword}
+              autoComplete="current-password"
+              value={valores.currentPassword}
+              onChangeText={editar('currentPassword')}
+              error={erros.currentPassword}
             />
-            <FormField
-              styles={form}
-              label="CONFIRMAR NOVA SENHA"
-              containerStyle={form.rowItem}
-              secureTextEntry
-              autoComplete="new-password"
-              value={valores.confirmation}
-              onChangeText={editar('confirmation')}
-              error={erros.confirmation}
-            />
+            <View style={form.row}>
+              <FormField
+                styles={form}
+                label="NOVA SENHA"
+                containerStyle={form.rowItem}
+                secureTextEntry
+                autoComplete="new-password"
+                value={valores.newPassword}
+                onChangeText={editar('newPassword')}
+                error={erros.newPassword}
+              />
+              <FormField
+                styles={form}
+                label="CONFIRMAR NOVA SENHA"
+                containerStyle={form.rowItem}
+                secureTextEntry
+                autoComplete="new-password"
+                value={valores.confirmation}
+                onChangeText={editar('confirmation')}
+                error={erros.confirmation}
+              />
+            </View>
+            <View style={form.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Salvar e continuar"
+                accessibilityState={{ busy: enviando, disabled: enviando }}
+                disabled={enviando}
+                onPress={salvar}
+                style={({ pressed }) => [
+                  form.primaryButton,
+                  (pressed || enviando) && styles.pressed,
+                ]}>
+                {enviando ? (
+                  <ActivityIndicator color={theme.onPrimary} />
+                ) : (
+                  <Text style={form.primaryButtonText}>Salvar e continuar</Text>
+                )}
+              </Pressable>
+            </View>
+            {falha && <FeedbackMessage kind="error" message={falha} />}
           </View>
-          <View style={form.actions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Salvar e continuar"
-              accessibilityState={{ busy: enviando, disabled: enviando }}
-              disabled={enviando}
-              onPress={salvar}
-              style={({ pressed }) => [
-                form.primaryButton,
-                (pressed || enviando) && styles.pressed,
-              ]}>
-              {enviando ? (
-                <ActivityIndicator color={theme.onPrimary} />
-              ) : (
-                <Text style={form.primaryButtonText}>Salvar e continuar</Text>
-              )}
-            </Pressable>
-          </View>
-          {falha && <FeedbackMessage kind="error" message={falha} />}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

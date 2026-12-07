@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -224,123 +225,129 @@ export default function SyncScreen({
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, isWide && styles.contentWide]}
-        keyboardShouldPersistTaps="handled">
-        <View style={styles.titleBlock}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Sincronizar tablets
-          </Text>
-          <Text style={styles.subtitle}>
-            Leve os profissionais, os pacientes e os atendimentos deste tablet para outro, sem
-            internet. Depois da troca, os dois tablets ficam com os mesmos dados.
-          </Text>
-        </View>
-
-        <View style={styles.grid}>
-          <View style={styles.mainColumn}>
-            <NearbySyncCard
-              nearby={nearby}
-              service={service}
-              confirmProfessional={confirmForSession}
-              onReceived={refreshLastReceived}
-              styles={styles}
-              placeholderColor={theme.placeholder}
-            />
+      <AreaDoTeclado>
+        <ScrollView
+          contentContainerStyle={[styles.content, isWide && styles.contentWide]}
+          keyboardShouldPersistTaps="handled">
+          <View style={styles.titleBlock}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Sincronizar tablets
+            </Text>
+            <Text style={styles.subtitle}>
+              Leve os profissionais, os pacientes e os atendimentos deste tablet para outro, sem
+              internet. Depois da troca, os dois tablets ficam com os mesmos dados.
+            </Text>
           </View>
 
-          <View style={styles.sideColumn}>
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>
-                Enviar por arquivo
-              </Text>
-              <Text style={styles.text}>
-                Gere o pacote e passe o arquivo para o outro tablet por cabo USB ou pelo gerenciador
-                de arquivos. Depois, digite lá o código que aparecer aqui.
-              </Text>
-              <Text style={styles.hint}>
-                Evite aplicativos de mensagem e serviços de nuvem. O pacote é cifrado, mas contém
-                dados dos profissionais e dos pacientes.
-              </Text>
-              <CpfDigitsInput
-                accessibilityLabel="Quatro primeiros dígitos do CPF para gerar o pacote"
-                onChangeText={setExportDigits}
+          <View style={styles.grid}>
+            <View style={styles.mainColumn}>
+              <NearbySyncCard
+                nearby={nearby}
+                service={service}
+                confirmProfessional={confirmForSession}
+                onReceived={refreshLastReceived}
+                styles={styles}
                 placeholderColor={theme.placeholder}
-                styles={styles}
-                value={exportDigits}
               />
-              <ActionButton
-                label={exporting ? 'Gerando pacote...' : 'Gerar e enviar pacote'}
-                onPress={handleExport}
-                busy={exporting}
-                styles={styles}
-              />
-              {exportState.status === 'done' && (
-                <View style={styles.codeBox} accessibilityLiveRegion="polite">
-                  <Text style={styles.fieldLabel}>CÓDIGO DO PACOTE</Text>
-                  <Text
-                    selectable
-                    style={styles.code}
-                    accessibilityLabel={`Código do pacote: ${exportState.code}`}>
-                    {exportState.code}
-                  </Text>
-                  <Text style={styles.hint}>
-                    {plural(exportState.sent, 'registro no pacote', 'registros no pacote')}. O
-                    código vale só para este pacote.
-                  </Text>
-                </View>
-              )}
-              {exportState.status === 'failed' && <FailureMessage failure={exportState.failure} />}
             </View>
 
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>
-                Receber arquivo
-              </Text>
-              <LabeledInput
-                label="CÓDIGO DO PACOTE"
-                accessibilityLabel="Código do pacote"
-                autoCapitalize="characters"
-                onChangeText={setCode}
-                placeholder="ABCD-EFGH-JKLM"
-                placeholderColor={theme.placeholder}
-                styles={styles}
-                value={code}
-              />
-              <CpfDigitsInput
-                accessibilityLabel="Quatro primeiros dígitos do CPF para importar o pacote"
-                onChangeText={setImportDigits}
-                placeholderColor={theme.placeholder}
-                styles={styles}
-                value={importDigits}
-              />
-              <ActionButton
-                label={importing ? 'Importando...' : 'Escolher pacote e importar'}
-                onPress={handleImport}
-                busy={importing}
-                styles={styles}
-              />
-              {importState.status === 'done' && (
-                <View style={styles.field} accessibilityLiveRegion="polite">
-                  <FeedbackMessage kind="success" message="Pacote importado." />
-                  {importState.lines.map((line) => (
-                    <Text key={line} style={styles.text}>
-                      {line}
+            <View style={styles.sideColumn}>
+              <View style={styles.card}>
+                <Text accessibilityRole="header" style={styles.cardTitle}>
+                  Enviar por arquivo
+                </Text>
+                <Text style={styles.text}>
+                  Gere o pacote e passe o arquivo para o outro tablet por cabo USB ou pelo
+                  gerenciador de arquivos. Depois, digite lá o código que aparecer aqui.
+                </Text>
+                <Text style={styles.hint}>
+                  Evite aplicativos de mensagem e serviços de nuvem. O pacote é cifrado, mas contém
+                  dados dos profissionais e dos pacientes.
+                </Text>
+                <CpfDigitsInput
+                  accessibilityLabel="Quatro primeiros dígitos do CPF para gerar o pacote"
+                  onChangeText={setExportDigits}
+                  placeholderColor={theme.placeholder}
+                  styles={styles}
+                  value={exportDigits}
+                />
+                <ActionButton
+                  label={exporting ? 'Gerando pacote...' : 'Gerar e enviar pacote'}
+                  onPress={handleExport}
+                  busy={exporting}
+                  styles={styles}
+                />
+                {exportState.status === 'done' && (
+                  <View style={styles.codeBox} accessibilityLiveRegion="polite">
+                    <Text style={styles.fieldLabel}>CÓDIGO DO PACOTE</Text>
+                    <Text
+                      selectable
+                      style={styles.code}
+                      accessibilityLabel={`Código do pacote: ${exportState.code}`}>
+                      {exportState.code}
                     </Text>
-                  ))}
-                </View>
-              )}
-              {importState.status === 'failed' && <FailureMessage failure={importState.failure} />}
+                    <Text style={styles.hint}>
+                      {plural(exportState.sent, 'registro no pacote', 'registros no pacote')}. O
+                      código vale só para este pacote.
+                    </Text>
+                  </View>
+                )}
+                {exportState.status === 'failed' && (
+                  <FailureMessage failure={exportState.failure} />
+                )}
+              </View>
+
+              <View style={styles.card}>
+                <Text accessibilityRole="header" style={styles.cardTitle}>
+                  Receber arquivo
+                </Text>
+                <LabeledInput
+                  label="CÓDIGO DO PACOTE"
+                  accessibilityLabel="Código do pacote"
+                  autoCapitalize="characters"
+                  onChangeText={setCode}
+                  placeholder="ABCD-EFGH-JKLM"
+                  placeholderColor={theme.placeholder}
+                  styles={styles}
+                  value={code}
+                />
+                <CpfDigitsInput
+                  accessibilityLabel="Quatro primeiros dígitos do CPF para importar o pacote"
+                  onChangeText={setImportDigits}
+                  placeholderColor={theme.placeholder}
+                  styles={styles}
+                  value={importDigits}
+                />
+                <ActionButton
+                  label={importing ? 'Importando...' : 'Escolher pacote e importar'}
+                  onPress={handleImport}
+                  busy={importing}
+                  styles={styles}
+                />
+                {importState.status === 'done' && (
+                  <View style={styles.field} accessibilityLiveRegion="polite">
+                    <FeedbackMessage kind="success" message="Pacote importado." />
+                    {importState.lines.map((line) => (
+                      <Text key={line} style={styles.text}>
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+                {importState.status === 'failed' && (
+                  <FailureMessage failure={importState.failure} />
+                )}
+              </View>
             </View>
           </View>
-        </View>
 
-        <Text style={styles.footer}>
-          {lastReceivedAt
-            ? `Último recebimento de dados: ${formatDateTime(lastReceivedAt)}.`
-            : 'Este tablet ainda não recebeu dados de outro.'}
-        </Text>
-      </ScrollView>
+          <Text style={styles.footer}>
+            {lastReceivedAt
+              ? `Último recebimento de dados: ${formatDateTime(lastReceivedAt)}.`
+              : 'Este tablet ainda não recebeu dados de outro.'}
+          </Text>
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }
