@@ -17,55 +17,32 @@ appId: com.hgaldino05.projetounieuro
     visible: 'Criar uma nova senha'
     timeout: 15000
 
-- tapOn: "000\\.000\\.000-00"
-- inputText: ${output.medico.cpf}
-- hideKeyboard
 - runFlow:
-    file: preencher-campo.yaml
+    file: preencher-recuperacao.yaml
     env:
-      CAMPO: 'CRM COM UF'
-      VALOR: '99999/DF'
-- hideKeyboard
-- runFlow:
-    file: preencher-campo.yaml
-    env:
-      CAMPO: 'NOVA SENHA'
-      VALOR: ${output.medico.senha}
-- hideKeyboard
-- runFlow:
-    file: preencher-campo.yaml
-    env:
-      CAMPO: 'CONFIRMAR NOVA SENHA'
-      VALOR: ${output.medico.senha}
-- hideKeyboard
-- scrollUntilVisible:
-    element: 'Criar nova senha'
-- tapOn: 'Criar nova senha'
+      CRM: '99999/DF'
 - extendedWaitUntil:
     visible: 'Não foi possível confirmar a sua identidade\..*'
     timeout: 180000
 
-- runFlow:
-    file: preencher-campo.yaml
-    env:
-      CAMPO: 'CRM COM UF'
-      VALOR: ${output.medico.crm}
-- hideKeyboard
-- runFlow:
-    file: preencher-campo.yaml
-    env:
-      CAMPO: 'NOVA SENHA'
-      VALOR: ${output.medico.senha}
-- hideKeyboard
-- runFlow:
-    file: preencher-campo.yaml
-    env:
-      CAMPO: 'CONFIRMAR NOVA SENHA'
-      VALOR: ${output.medico.senha}
-- hideKeyboard
+# Os campos continuam preenchidos depois do erro, e apagar pelo Maestro deixa sobras.
+# Volta ao login e abre a recuperação de novo, com os campos vazios.
+- tapOn: 'Voltar para o login'
+- runFlow: reabrir.yaml
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
 - scrollUntilVisible:
-    element: 'Criar nova senha'
-- tapOn: 'Criar nova senha'
+    element: 'ESQUECI MINHA SENHA'
+- tapOn: 'ESQUECI MINHA SENHA'
+- extendedWaitUntil:
+    visible: 'Criar uma nova senha'
+    timeout: 15000
+- runFlow:
+    file: preencher-recuperacao.yaml
+    env:
+      CRM: ${output.medico.crm}
 - extendedWaitUntil:
     visible: 'Senha alterada\. Entre com sua nova senha\.'
     timeout: 180000

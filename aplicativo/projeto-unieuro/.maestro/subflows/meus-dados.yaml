@@ -16,12 +16,6 @@ appId: com.hgaldino05.projetounieuro
     visible: 'Editar meus dados'
     timeout: 15000
 
-- runFlow:
-    file: preencher-campo.yaml
-    env:
-      CAMPO: 'NOME COMPLETO'
-      VALOR: ${output.medico.nomeEditado}
-- hideKeyboard
 # Com a senha errada, nada muda.
 - runFlow:
     file: preencher-campo.yaml
@@ -36,6 +30,24 @@ appId: com.hgaldino05.projetounieuro
     visible: 'A senha atual não confere\.'
     timeout: 180000
 
+# Depois do erro, a senha errada continua no campo, e apagá-la pelo Maestro deixa
+# sobras. Cancela e abre a edição de novo, com o campo vazio.
+- scrollUntilVisible:
+    element: 'Cancelar'
+- tapOn: 'Cancelar'
+- extendedWaitUntil:
+    visible: 'Meus dados'
+    timeout: 15000
+- tapOn: 'Editar dados'
+- extendedWaitUntil:
+    visible: 'Editar meus dados'
+    timeout: 15000
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOME COMPLETO'
+      VALOR: ${output.medico.nomeEditado}
+- hideKeyboard
 - runFlow:
     file: preencher-campo.yaml
     env:

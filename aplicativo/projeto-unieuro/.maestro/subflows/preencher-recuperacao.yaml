@@ -1,0 +1,26 @@
+# Preenche "Criar uma nova senha" com os campos vazios: CPF da médica, CRM (recebe CRM) e
+# a senha de sempre como nova. Toca em "Criar nova senha" e não espera o resultado.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.medico.cpf}
+- hideKeyboard
+- tapOn: '12345/DF'
+- inputText: ${CRM}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOVA SENHA'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRMAR NOVA SENHA'
+      VALOR: ${output.medico.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Criar nova senha'
+- tapOn: 'Criar nova senha'
