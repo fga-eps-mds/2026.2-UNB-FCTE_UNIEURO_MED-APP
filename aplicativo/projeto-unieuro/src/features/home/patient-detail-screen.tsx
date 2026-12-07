@@ -53,12 +53,12 @@ export type PatientMarking = {
     patientId: number,
     professional: SessionProfessional,
     type: TipoMarcacao | null,
-    password: string,
+    cpfDigits: string,
   ) => Promise<ResultadoMarcacao>;
   unmark: (
     patientId: number,
     professional: SessionProfessional,
-    password: string,
+    cpfDigits: string,
   ) => Promise<ResultadoMarcacao>;
   onChanged: () => void;
 };
@@ -302,11 +302,11 @@ export default function PatientDetailScreen({
           visible
           pedido={patientMarkingRequest}
           paciente={patient.name}
-          onConfirm={async (type, password) => {
+          onConfirm={async (type, cpfDigits) => {
             const result =
               patientMarkingRequest.acao === 'marcar'
-                ? await patientMarking.mark(patient.id, professional, type, password)
-                : await patientMarking.unmark(patient.id, professional, password);
+                ? await patientMarking.mark(patient.id, professional, type, cpfDigits)
+                : await patientMarking.unmark(patient.id, professional, cpfDigits);
             return result;
           }}
           onCancel={() => setPatientMarkingRequest(null)}

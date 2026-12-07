@@ -84,27 +84,27 @@ export const unmarkExam = (
     professionalRepository,
   );
 
-/** Marca os exames que o profissional aplicou no paciente (#47), confirmado pela senha dele. */
+/** Marca os exames que o profissional aplicou no paciente (#47) após a confirmação por CPF. */
 export const markPatient = (
   patientId: number,
   professional: SessionProfessional,
   type: TipoMarcacao | null,
-  password: string,
+  cpfDigits: string,
 ) =>
   marcarPaciente(
-    { pacienteId: patientId, profissional: professional, tipo: type, senha: password },
+    { pacienteId: patientId, profissional: professional, tipo: type, digitosCpf: cpfDigits },
     markingRepository,
     professionalRepository,
   );
 
-/** Desfaz a marcação dos exames do paciente aplicados pelo profissional (#47). */
+/** Desfaz a marcação dos exames do paciente (#47) após a confirmação por CPF. */
 export const unmarkPatient = (
   patientId: number,
   professional: SessionProfessional,
-  password: string,
+  cpfDigits: string,
 ) =>
   desmarcarPaciente(
-    { pacienteId: patientId, profissional: professional, senha: password },
+    { pacienteId: patientId, profissional: professional, digitosCpf: cpfDigits },
     markingRepository,
     professionalRepository,
   );

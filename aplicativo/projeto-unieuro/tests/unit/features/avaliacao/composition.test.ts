@@ -6,21 +6,30 @@ import {
   getAttendancePatient,
   getTaskAccess,
   markExam,
+  markPatient,
   professionalCpfRepository,
   registerAttendanceRepository,
   registerConsentDecision,
   unmarkExam,
+  unmarkPatient,
 } from '@/features/avaliacao/composition';
 import {
   registrarDecisaoConsentimento,
   verificarAcessoTarefas,
 } from '@/features/avaliacao/consentimento';
-import { desmarcarExame, marcarExame } from '@/features/avaliacao/marcacao';
+import {
+  desmarcarExame,
+  desmarcarPaciente,
+  marcarExame,
+  marcarPaciente,
+} from '@/features/avaliacao/marcacao';
 
 jest.mock('@/features/avaliacao/marcacao', () => ({
   ...jest.requireActual('@/features/avaliacao/marcacao'),
   marcarExame: jest.fn(),
   desmarcarExame: jest.fn(),
+  marcarPaciente: jest.fn(),
+  desmarcarPaciente: jest.fn(),
 }));
 jest.mock('@/features/avaliacao/consentimento', () => ({
   registrarDecisaoConsentimento: jest.fn(),
@@ -85,6 +94,30 @@ describe('composição da feature de avaliação', () => {
     );
     expect(desmarcarExame).toHaveBeenCalledWith(
       { atendimentoId: 12, profissional: ana, digitosCpf: '1114' },
+      markingRepository,
+      professionalRepository,
+    );
+  });
+
+  it('liga a marcação do paciente ao banco e à confirmação por CPF (#47)', () => {
+    const ana = {
+      id: 7,
+      name: 'Ana Carolina Souza',
+      email: 'ana@unieuro.com.br',
+      crmNumber: '12345',
+      crmState: 'DF',
+    };
+
+    void markPatient(5, ana, 'teste', '1114');
+    void unmarkPatient(5, ana, '1114');
+
+    expect(marcarPaciente).toHaveBeenCalledWith(
+      { pacienteId: 5, profissional: ana, tipo: 'teste', digitosCpf: '1114' },
+      markingRepository,
+      professionalRepository,
+    );
+    expect(desmarcarPaciente).toHaveBeenCalledWith(
+      { pacienteId: 5, profissional: ana, digitosCpf: '1114' },
       markingRepository,
       professionalRepository,
     );

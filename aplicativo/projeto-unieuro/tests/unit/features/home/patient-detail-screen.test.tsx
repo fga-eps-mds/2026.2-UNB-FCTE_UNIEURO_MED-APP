@@ -499,7 +499,7 @@ describe('PatientDetailScreen', () => {
       exams: jose.exams.map((exam) => ({ ...exam, professionalId, marking })),
     });
 
-    it('marca os exames do médico no paciente após confirmar com a senha', async () => {
+    it('marca os exames do médico no paciente após confirmar com os dígitos do CPF', async () => {
       const user = userEvent.setup();
       const pm = marcacaoPaciente();
       renderTela({ patient: jose }, profissional, undefined, undefined, pm);
@@ -508,14 +508,14 @@ describe('PatientDetailScreen', () => {
         screen.getByRole('button', { name: 'Marcar paciente como teste ou material de ensino' }),
       );
       await user.press(screen.getByRole('radio', { name: 'Material de ensino' }));
-      await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), 'senhaForte123');
+      await user.type(screen.getByLabelText(ROTULO_CPF), '1114');
       await user.press(screen.getByRole('button', { name: 'Confirmar marcação' }));
 
       expect(pm.mark).toHaveBeenCalledWith(
         jose.id,
         expect.objectContaining({ id: profissional.id }),
         'ensino',
-        'senhaForte123',
+        '1114',
       );
       expect(pm.onChanged).toHaveBeenCalled();
       expect(screen.queryByRole('header', { name: 'Marcar este paciente?' })).toBeNull();
@@ -527,13 +527,13 @@ describe('PatientDetailScreen', () => {
       renderTela({ patient: pacienteComMarcacao('teste') }, profissional, undefined, undefined, pm);
 
       await user.press(screen.getByRole('button', { name: 'Desfazer marcação do paciente' }));
-      await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), 'senhaForte123');
+      await user.type(screen.getByLabelText(ROTULO_CPF), '1114');
       await user.press(screen.getByRole('button', { name: 'Desfazer marcação' }));
 
       expect(pm.unmark).toHaveBeenCalledWith(
         jose.id,
         expect.objectContaining({ id: profissional.id }),
-        'senhaForte123',
+        '1114',
       );
       expect(pm.onChanged).toHaveBeenCalled();
     });
@@ -554,7 +554,7 @@ describe('PatientDetailScreen', () => {
         screen.getByRole('button', { name: 'Marcar paciente como teste ou material de ensino' }),
       );
       await user.press(screen.getByRole('radio', { name: 'Teste' }));
-      await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), 'senhaForte123');
+      await user.type(screen.getByLabelText(ROTULO_CPF), '1114');
       await user.press(screen.getByRole('button', { name: 'Confirmar marcação' }));
 
       expect(await screen.findByText(PACIENTE_JA_MARCADO)).toBeOnTheScreen();
@@ -579,7 +579,7 @@ describe('PatientDetailScreen', () => {
           screen.getByRole('button', { name: 'Marcar paciente como teste ou material de ensino' }),
         );
         await user.press(screen.getByRole('radio', { name: 'Teste' }));
-        await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA'), 'senhaForte123');
+        await user.type(screen.getByLabelText(ROTULO_CPF), '1114');
         await user.press(screen.getByRole('button', { name: 'Confirmar marcação' }));
       };
       const AVISO = 'Marcação aplicada aos seus exames deste paciente.';
