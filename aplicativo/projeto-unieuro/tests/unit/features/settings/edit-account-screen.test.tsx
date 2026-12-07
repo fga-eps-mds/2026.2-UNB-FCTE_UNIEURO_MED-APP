@@ -1,6 +1,6 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
-import { Text } from 'react-native';
+import { BackHandler, Text } from 'react-native';
 
 import type { AccountRepository } from '@/features/auth/account';
 import { verifyPassword } from '@/features/auth/password';
@@ -245,5 +245,81 @@ describe('EditAccountScreen', () => {
     renderTela();
 
     expect(screen.getByText('Ana Carolina Souza')).toHaveProp('numberOfLines', 1);
+  });
+
+  describe('Cenário da #166: sair durante o salvamento', () => {
+    /** Repositório que segura a gravação até o teste liberar. */
+    function lento(metodo: 'updateProfile' | 'updatePasswordHash') {
+      const gravar = tablet.repository[metodo] as (...args: unknown[]) => Promise<void>;
+      let liberar = async () => {};
+      const segurar = jest.fn(
+        (...args: unknown[]) =>
+          new Promise<void>((resolve) => {
+            liberar = () => gravar(...args).then(resolve);
+          }),
+      );
+      const repository = { ...tablet.repository, [metodo]: segurar } as AccountRepository;
+      return { repository, liberar: () => liberar() };
+    }
+
+    function espiarVoltar() {
+      return jest
+        .spyOn(BackHandler, 'addEventListener')
+        .mockImplementation(() => ({ remove: jest.fn() }));
+    }
+
+    function confereSaidaTravada(inscrever: ReturnType<typeof espiarVoltar>) {
+      const voltar = screen.getByRole('button', { name: 'Voltar para as configurações' });
+      const cancelar = screen.getByRole('button', { name: 'Cancelar' });
+      expect(voltar).toBeDisabled();
+      expect(cancelar).toBeDisabled();
+      fireEvent.press(voltar);
+      fireEvent.press(cancelar);
+      const [, aoVoltar] = inscrever.mock.calls[inscrever.mock.calls.length - 1];
+      expect(aoVoltar({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
+      expect(useRouter().back).not.toHaveBeenCalled();
+    }
+
+    it('com os dados sendo salvos, voltar e cancelar ficam travados até o fim', async () => {
+      const inscrever = espiarVoltar();
+      const { repository, liberar } = lento('updateProfile');
+      const user = userEvent.setup();
+      renderTela({ id: tablet.anaId, ...ANA }, repository);
+
+      await substituir(user, 'NOME COMPLETO', 'Ana Carolina Souza Lima');
+      await user.type(screen.getByLabelText('CONFIRME COM A SUA SENHA ATUAL'), SENHA_DE_TESTE);
+      await user.press(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(repository.updateProfile).toHaveBeenCalled());
+
+      confereSaidaTravada(inscrever);
+
+      await act(liberar);
+      expect(await screen.findByText(PROFILE_SAVED)).toBeOnTheScreen();
+      expect((await contaDaAna())!.name).toBe('Ana Carolina Souza Lima');
+      await user.press(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(useRouter().back).toHaveBeenCalledTimes(1);
+      inscrever.mockRestore();
+    });
+
+    it('com a senha sendo trocada, voltar e cancelar ficam travados até o fim', async () => {
+      const inscrever = espiarVoltar();
+      const { repository, liberar } = lento('updatePasswordHash');
+      const user = userEvent.setup();
+      renderTela({ id: tablet.anaId, ...ANA }, repository);
+
+      await user.type(screen.getByLabelText('SENHA ATUAL'), SENHA_DE_TESTE);
+      await user.type(screen.getByLabelText('NOVA SENHA'), 'nova-senha-123');
+      await user.type(screen.getByLabelText('CONFIRMAR NOVA SENHA'), 'nova-senha-123');
+      await user.press(screen.getByRole('button', { name: 'Trocar senha' }));
+      await waitFor(() => expect(repository.updatePasswordHash).toHaveBeenCalled());
+
+      confereSaidaTravada(inscrever);
+
+      await act(liberar);
+      expect(await screen.findByText(PASSWORD_CHANGED)).toBeOnTheScreen();
+      await user.press(screen.getByRole('button', { name: 'Voltar para as configurações' }));
+      expect(useRouter().back).toHaveBeenCalledTimes(1);
+      inscrever.mockRestore();
+    });
   });
 });

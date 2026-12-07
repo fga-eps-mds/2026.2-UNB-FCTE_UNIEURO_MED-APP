@@ -26,6 +26,7 @@ import {
 import { createRegisterStyles, getRegisterLayout } from '@/features/auth/register.styles';
 import { FeedbackMessage } from '@/features/auth/feedback-message';
 import { formatCpfInput } from '@/features/shared/cpf';
+import { useVoltarBloqueado } from '@/features/shared/use-voltar-bloqueado';
 
 type RegisterValues = {
   fullName: string;
@@ -157,6 +158,10 @@ export default function RegisterScreen({ repository }: RegisterScreenProps) {
   const [banner, setBanner] = useState<{ kind: 'error' | 'info'; message: string } | null>(null);
   const [completed, setCompleted] = useState(false);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
+
+  // Sair da tela não cancela o cadastro, que termina do mesmo jeito. Enquanto ele é
+  // gravado, o "Já tenho conta? ENTRAR" e o voltar do Android ficam travados (#166).
+  useVoltarBloqueado(submitting);
 
   useEffect(() => {
     if (!completed) return;
@@ -335,8 +340,13 @@ export default function RegisterScreen({ repository }: RegisterScreenProps) {
 
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: submitting }}
+              disabled={submitting}
               onPress={() => router.replace('/')}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+              style={({ pressed }) => [
+                styles.backButton,
+                (pressed || submitting) && styles.pressed,
+              ]}>
               <Text style={styles.backText}>{'J\u00e1 tenho conta? ENTRAR'}</Text>
             </Pressable>
           </View>
