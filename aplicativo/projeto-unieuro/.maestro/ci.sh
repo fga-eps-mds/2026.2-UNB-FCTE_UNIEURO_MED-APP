@@ -32,11 +32,16 @@ rodar_fluxo() {
 }
 
 # Os demais usam a conta que o fluxo principal criou, então só a falha dele encerra a
-# execução. A recusa e o responsável legal entram de novo no app, para a falha de um
-# fluxo não esconder o resultado dos outros.
+# execução. Os seguintes entram de novo no app, para a falha de um fluxo não esconder o
+# resultado dos outros. A conta reabre o app sozinha e termina com a senha de sempre.
+# O administrador vem por último porque apaga os dados e desativa a médica.
 rodar_fluxo principal || exit 1
 falhas=0
 rodar_fluxo desistencia || falhas=1
 rodar_fluxo recusa entrar || falhas=1
 rodar_fluxo responsavel entrar || falhas=1
+rodar_fluxo validacoes entrar || falhas=1
+rodar_fluxo marcacao entrar || falhas=1
+rodar_fluxo conta || falhas=1
+rodar_fluxo administrador || falhas=1
 exit "$falhas"
