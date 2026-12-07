@@ -10,18 +10,15 @@ appId: com.hgaldino05.projetounieuro
     visible: 'Redefinir a senha de ${output.medico.nome}\?'
     timeout: 5000
 - runFlow:
-    file: preencher-campo.yaml
+    file: preencher-campo-no-dialogo.yaml
     env:
       CAMPO: 'NOVA SENHA'
       VALOR: ${output.medico.senhaNova}
 - runFlow:
-    file: preencher-campo.yaml
+    file: preencher-campo-no-dialogo.yaml
     env:
       CAMPO: 'CONFIRMAR NOVA SENHA'
       VALOR: ${output.medico.senhaNova}
-# Com o teclado aberto, o diálogo sobe e o botão fica atrás do teclado. O toque no título
-# fecha o teclado sem fechar o diálogo (o hideKeyboard apertaria "voltar").
-- tapOn: 'Redefinir a senha de ${output.medico.nome}\?'
 - scrollUntilVisible:
     element: 'Salvar nova senha'
 - tapOn: 'Salvar nova senha'

@@ -18,10 +18,7 @@ appId: com.hgaldino05.projetounieuro
     visible: 'Marcar este paciente\?'
     timeout: 5000
 - tapOn: 'Material de ensino'
-- runFlow:
-    file: confirmar-com-senha.yaml
-    env:
-      TITULO: 'Marcar este paciente\?'
+- runFlow: confirmar-com-senha.yaml
 - scrollUntilVisible:
     element: 'Confirmar marcação'
 - tapOn: 'Confirmar marcação'
@@ -34,10 +31,7 @@ appId: com.hgaldino05.projetounieuro
 - extendedWaitUntil:
     visible: 'Desfazer a marcação do paciente\?'
     timeout: 5000
-- runFlow:
-    file: confirmar-com-senha.yaml
-    env:
-      TITULO: 'Desfazer a marcação do paciente\?'
+- runFlow: confirmar-com-senha.yaml
 - scrollUntilVisible:
     element: 'Cancelar'
 - tapOn:
