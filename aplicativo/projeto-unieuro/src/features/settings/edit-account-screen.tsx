@@ -27,6 +27,7 @@ import { createAccountFormStyles } from '@/features/settings/account-form.styles
 import { FormField } from '@/features/settings/form-field';
 import { createSettingsStyles } from '@/features/settings/settings.styles';
 import { MAX_NAME_LENGTH } from '@/features/shared/name';
+import { useVoltarBloqueado } from '@/features/shared/use-voltar-bloqueado';
 import { useTheme } from '@/hooks/use-theme';
 
 const emptyPasswordChange: PasswordChangeInput = {
@@ -72,11 +73,18 @@ export default function EditAccountScreen({ repository }: EditAccountScreenProps
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordFeedback, setPasswordFeedback] = useState<Feedback | null>(null);
 
+  // Sair da tela não cancela o salvamento, que termina do mesmo jeito. Enquanto ele roda,
+  // o voltar, o "Cancelar" e o voltar do Android ficam travados (#166).
+  const saving = savingProfile || savingPassword;
+  useVoltarBloqueado(saving);
+
   useEffect(() => {
     if (!professional) router.replace('/');
   }, [professional, router]);
 
   if (!professional) return null;
+
+  const leave = () => router.back();
 
   const editProfile = (field: keyof AccountProfile) => (value: string) =>
     setProfile((current) => ({ ...current, [field]: value }));
@@ -132,8 +140,10 @@ export default function EditAccountScreen({ repository }: EditAccountScreenProps
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Voltar para as configurações"
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+          accessibilityState={{ disabled: saving }}
+          disabled={saving}
+          onPress={leave}
+          style={({ pressed }) => [styles.back, (pressed || saving) && styles.pressed]}>
           <Text style={styles.backText}>‹ Configurações</Text>
         </Pressable>
         <View style={styles.accountText}>
@@ -225,8 +235,13 @@ export default function EditAccountScreen({ repository }: EditAccountScreenProps
                 />
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => router.back()}
-                  style={({ pressed }) => [form.secondaryButton, pressed && styles.pressed]}>
+                  accessibilityState={{ disabled: saving }}
+                  disabled={saving}
+                  onPress={leave}
+                  style={({ pressed }) => [
+                    form.secondaryButton,
+                    (pressed || saving) && styles.pressed,
+                  ]}>
                   <Text style={form.secondaryButtonText}>Cancelar</Text>
                 </Pressable>
                 <Pressable

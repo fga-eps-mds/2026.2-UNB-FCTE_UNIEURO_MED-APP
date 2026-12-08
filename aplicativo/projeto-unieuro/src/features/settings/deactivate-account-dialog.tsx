@@ -32,7 +32,10 @@ export function DeactivateAccountDialog({
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
 
+  // Durante a desativação, cancelar não desfaz nada: o "Cancelar" e o voltar ficam
+  // travados até o banco responder (#166).
   function cancel() {
+    if (submitting) return;
     setPassword('');
     setError(undefined);
     onCancel();
@@ -87,8 +90,13 @@ export function DeactivateAccountDialog({
               <View style={form.actions}>
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityState={{ disabled: submitting }}
+                  disabled={submitting}
                   onPress={cancel}
-                  style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
+                  style={({ pressed }) => [
+                    form.secondaryButton,
+                    (pressed || submitting) && form.disabled,
+                  ]}>
                   <Text style={form.secondaryButtonText}>Cancelar</Text>
                 </Pressable>
                 <Pressable

@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,7 @@ import { FormField } from '@/features/settings/form-field';
 import { createSettingsStyles } from '@/features/settings/settings.styles';
 import { formatCpfInput } from '@/features/shared/cpf';
 import { MAX_NAME_LENGTH } from '@/features/shared/name';
+import { useVoltarBloqueado } from '@/features/shared/use-voltar-bloqueado';
 import {
   TABLET_JA_CONFIGURADO,
   configurarAdministrador,
@@ -75,11 +75,7 @@ export default function ConfigurarAdministradorScreen({
   }, [repository]);
 
   // Enquanto a conta é criada, o voltar do Android não tira a pessoa da tela.
-  useEffect(() => {
-    if (!enviando) return;
-    const inscricao = BackHandler.addEventListener('hardwareBackPress', () => true);
-    return () => inscricao.remove();
-  }, [enviando]);
+  useVoltarBloqueado(enviando);
 
   const editar =
     (campo: keyof AdministradorInput, mascara?: (texto: string) => string) => (texto: string) => {
