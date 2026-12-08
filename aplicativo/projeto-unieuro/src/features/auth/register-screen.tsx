@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -11,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -27,6 +26,7 @@ import {
 import { createRegisterStyles, getRegisterLayout } from '@/features/auth/register.styles';
 import { FeedbackMessage } from '@/features/auth/feedback-message';
 import { formatCpfInput } from '@/features/shared/cpf';
+import { useVoltarBloqueado } from '@/features/shared/use-voltar-bloqueado';
 
 type RegisterValues = {
   fullName: string;
@@ -159,6 +159,10 @@ export default function RegisterScreen({ repository }: RegisterScreenProps) {
   const [completed, setCompleted] = useState(false);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
 
+  // Sair da tela não cancela o cadastro, que termina do mesmo jeito. Enquanto ele é
+  // gravado, o "Já tenho conta? ENTRAR" e o voltar do Android ficam travados (#166).
+  useVoltarBloqueado(submitting);
+
   useEffect(() => {
     if (!completed) return;
     const timer = setTimeout(() => {
@@ -214,9 +218,7 @@ export default function RegisterScreen({ repository }: RegisterScreenProps) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AreaDoTeclado>
         <ScrollView
           onLayout={({ nativeEvent }) => {
             const { width: measuredWidth, height: measuredHeight } = nativeEvent.layout;
@@ -338,13 +340,18 @@ export default function RegisterScreen({ repository }: RegisterScreenProps) {
 
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: submitting }}
+              disabled={submitting}
               onPress={() => router.replace('/')}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+              style={({ pressed }) => [
+                styles.backButton,
+                (pressed || submitting) && styles.pressed,
+              ]}>
               <Text style={styles.backText}>{'J\u00e1 tenho conta? ENTRAR'}</Text>
             </Pressable>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AreaDoTeclado>
       {showSuccessToast && (
         <View pointerEvents="none" style={styles.successToastPosition} testID="success-toast">
           <View style={styles.successToastBody}>

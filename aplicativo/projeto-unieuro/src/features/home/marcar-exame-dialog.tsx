@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 import { BrandPalette, FontFamilies, type ThemeColors } from '@/constants/theme';
 import {
@@ -22,8 +31,8 @@ type MarcarExameDialogProps = {
   pedido: MarcacaoPedida;
   /** Data e hora do exame, como a linha da lista mostra. */
   quando: string;
-  /** Grava a marcação ou a desfaz. Só devolve `feito` depois de conferir a senha. */
-  onConfirm: (tipo: TipoMarcacao | null, senha: string) => Promise<ResultadoMarcacao>;
+  /** Grava ou desfaz a marcação depois de conferir os dígitos do CPF. */
+  onConfirm: (tipo: TipoMarcacao | null, digitosCpf: string) => Promise<ResultadoMarcacao>;
   onCancel: () => void;
   onDone: () => void;
 };
@@ -65,7 +74,7 @@ function createOpcaoStyles(theme: ThemeColors) {
 
 /**
  * Confirmação da marcação do exame como teste ou material de ensino (#58), e de
- * quando ela é desfeita. Nada é apagado: o diálogo diz isso antes de pedir a senha.
+ * quando ela é desfeita. O diálogo explica o efeito e pede os dígitos do CPF (#175).
  */
 export function MarcarExameDialog({
   visible,
@@ -79,7 +88,7 @@ export function MarcarExameDialog({
   const form = useMemo(() => createAccountFormStyles(theme), [theme]);
   const opcao = useMemo(() => createOpcaoStyles(theme), [theme]);
   const [tipo, setTipo] = useState<TipoMarcacao | null>(null);
-  const [senha, setSenha] = useState('');
+  const [digitosCpf, setDigitosCpf] = useState('');
   const [erro, setErro] = useState<string>();
   const [gravando, setGravando] = useState(false);
   const marcar = pedido.acao === 'marcar';
@@ -87,7 +96,7 @@ export function MarcarExameDialog({
 
   function limpar() {
     setTipo(null);
-    setSenha('');
+    setDigitosCpf('');
     setErro(undefined);
   }
 
@@ -100,7 +109,7 @@ export function MarcarExameDialog({
     if (gravando) return;
     setGravando(true);
     try {
-      const resultado = await onConfirm(marcar ? tipo : null, senha);
+      const resultado = await onConfirm(marcar ? tipo : null, digitosCpf);
       if (!resultado.feito) {
         setErro(resultado.mensagem);
         return;
@@ -116,85 +125,99 @@ export function MarcarExameDialog({
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={cancelar}>
-      <View style={form.backdrop}>
-        <View style={form.dialog} accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={form.dialogTitle}>
-            {marcar ? 'Marcar este exame?' : 'Desfazer a marcação?'}
-          </Text>
-          <Text style={form.dialogText}>
-            {marcar
-              ? `O exame de ${quando} continua na lista do paciente e no tablet. Nada é apagado: na exportação, ele sai com a marcação.`
-              : `O exame de ${quando} deixa de ser ${ROTULO_MARCACAO[pedido.marcacao]} e volta a contar como exame da pesquisa.`}
-          </Text>
+      <AreaDoTeclado>
+        <View style={form.backdrop}>
+          <View style={[form.dialog, form.dialogRolavel]} accessibilityViewIsModal>
+            <ScrollView
+              contentContainerStyle={form.dialogConteudo}
+              keyboardShouldPersistTaps="handled">
+              <Text accessibilityRole="header" style={form.dialogTitle}>
+                {marcar ? 'Marcar este exame?' : 'Desfazer a marcação?'}
+              </Text>
+              <Text style={form.dialogText}>
+                {marcar
+                  ? `O exame de ${quando} continua na lista do paciente e no tablet. Nada é apagado: na exportação, ele sai com a marcação.`
+                  : `O exame de ${quando} deixa de ser ${ROTULO_MARCACAO[pedido.marcacao]} e volta a contar como exame da pesquisa.`}
+              </Text>
 
-          {marcar && (
-            <View style={opcao.grupo}>
-              <Text style={form.label}>MARCAR COMO</Text>
-              <View accessibilityRole="radiogroup" style={opcao.opcoes}>
-                {TIPOS_MARCACAO.map(({ id, rotulo }) => {
-                  const escolhido = tipo === id;
-                  return (
-                    <Pressable
-                      key={id}
-                      accessibilityRole="radio"
-                      accessibilityLabel={rotulo}
-                      accessibilityState={{ checked: escolhido }}
-                      onPress={() => {
-                        setTipo(id);
-                        setErro(undefined);
-                      }}
-                      style={[opcao.opcao, escolhido && opcao.opcaoEscolhida]}>
-                      <View style={[opcao.radio, escolhido && opcao.radioEscolhido]}>
-                        {escolhido && <View style={opcao.ponto} />}
-                      </View>
-                      <Text style={[opcao.texto, escolhido && opcao.textoEscolhido]}>{rotulo}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-
-          <FormField
-            styles={form}
-            label="CONFIRME COM A SUA SENHA"
-            secureTextEntry
-            autoComplete="current-password"
-            value={senha}
-            onChangeText={(texto) => {
-              setSenha(texto);
-              setErro(undefined);
-            }}
-            error={erro}
-          />
-          <Text style={form.hint}>
-            {marcar
-              ? 'A marcação fica registrada com o tipo, a data, a hora e o profissional.'
-              : 'O aplicativo registra quem desfez a marcação, com a data e a hora.'}
-          </Text>
-          <View style={form.actions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={cancelar}
-              style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
-              <Text style={form.secondaryButtonText}>Cancelar</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={botao}
-              accessibilityState={{ busy: gravando, disabled: gravando }}
-              disabled={gravando}
-              onPress={confirmar}
-              style={({ pressed }) => [form.primaryButton, (pressed || gravando) && form.disabled]}>
-              {gravando ? (
-                <ActivityIndicator color={theme.onPrimary} />
-              ) : (
-                <Text style={form.primaryButtonText}>{botao}</Text>
+              {marcar && (
+                <View style={opcao.grupo}>
+                  <Text style={form.label}>MARCAR COMO</Text>
+                  <View accessibilityRole="radiogroup" style={opcao.opcoes}>
+                    {TIPOS_MARCACAO.map(({ id, rotulo }) => {
+                      const escolhido = tipo === id;
+                      return (
+                        <Pressable
+                          key={id}
+                          accessibilityRole="radio"
+                          accessibilityLabel={rotulo}
+                          accessibilityState={{ checked: escolhido }}
+                          onPress={() => {
+                            setTipo(id);
+                            setErro(undefined);
+                          }}
+                          style={[opcao.opcao, escolhido && opcao.opcaoEscolhida]}>
+                          <View style={[opcao.radio, escolhido && opcao.radioEscolhido]}>
+                            {escolhido && <View style={opcao.ponto} />}
+                          </View>
+                          <Text style={[opcao.texto, escolhido && opcao.textoEscolhido]}>
+                            {rotulo}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
               )}
-            </Pressable>
+
+              <FormField
+                styles={form}
+                label="QUATRO PRIMEIROS DÍGITOS DO SEU CPF"
+                secureTextEntry
+                autoComplete="off"
+                inputMode="numeric"
+                keyboardType="number-pad"
+                maxLength={4}
+                value={digitosCpf}
+                onChangeText={(texto) => {
+                  setDigitosCpf(texto.replace(/\D/g, '').slice(0, 4));
+                  setErro(undefined);
+                }}
+                error={erro}
+              />
+              <Text style={form.hint}>
+                {marcar
+                  ? 'A marcação fica registrada com o tipo, a data, a hora e o profissional.'
+                  : 'O aplicativo registra quem desfez a marcação, com a data e a hora.'}
+              </Text>
+              <View style={form.actions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={cancelar}
+                  style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
+                  <Text style={form.secondaryButtonText}>Cancelar</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={botao}
+                  accessibilityState={{ busy: gravando, disabled: gravando }}
+                  disabled={gravando}
+                  onPress={confirmar}
+                  style={({ pressed }) => [
+                    form.primaryButton,
+                    (pressed || gravando) && form.disabled,
+                  ]}>
+                  {gravando ? (
+                    <ActivityIndicator color={theme.onPrimary} />
+                  ) : (
+                    <Text style={form.primaryButtonText}>{botao}</Text>
+                  )}
+                </Pressable>
+              </View>
+            </ScrollView>
           </View>
         </View>
-      </View>
+      </AreaDoTeclado>
     </Modal>
   );
 }

@@ -1,0 +1,13 @@
+# Conta do médico: login inválido, meus dados, troca e recuperação da senha
+# (TF-08 a TF-13, TF-16, TF-23, TF-62 a TF-64). Termina com a senha de sempre.
+# ATENÇÃO: apaga todos os dados do app no aparelho.
+appId: com.hgaldino05.projetounieuro
+name: Conta e acesso
+---
+- runFlow: subflows/cadastro-e-login.yaml
+- runFlow: subflows/login-invalido.yaml
+- runFlow: subflows/reabrir.yaml
+- runFlow: subflows/entrar.yaml
+- runFlow: subflows/meus-dados.yaml
+- runFlow: subflows/trocar-senha.yaml
+- runFlow: subflows/recuperar-senha.yaml

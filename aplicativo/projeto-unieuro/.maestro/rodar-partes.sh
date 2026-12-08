@@ -7,8 +7,13 @@
 #   sh .maestro/rodar-partes.sh desistencia           depois do principal
 #   sh .maestro/rodar-partes.sh recusa entrar         recusa do termo
 #   sh .maestro/rodar-partes.sh responsavel entrar    responsável legal assina
+#   sh .maestro/rodar-partes.sh validacoes entrar     validações e volta do profissional
+#   sh .maestro/rodar-partes.sh marcacao entrar       marcação de exame e de paciente
+#   sh .maestro/rodar-partes.sh conta                 login, dados, troca e recuperação da senha
+#   sh .maestro/rodar-partes.sh administrador         administrador e contas dos médicos
 #
-# ATENÇÃO: a parte "cadastro" apaga todos os dados do app no aparelho.
+# ATENÇÃO: a parte "cadastro" apaga todos os dados do app no aparelho. O fluxo
+# "administrador" começa por ela e termina com a conta da médica desativada.
 export MAESTRO_CLI_NO_ANALYTICS=1
 cd "$(dirname "$0")" || exit 1
 
@@ -17,7 +22,11 @@ case "$1" in
   desistencia) partes="voltar-ao-inicio novo-exame termo tarefa1 desistir tarefa2 tarefa3 tela-final conferir" ;;
   recusa) partes="voltar-ao-inicio novo-exame recusa" ;;
   responsavel) partes="voltar-ao-inicio novo-exame responsavel" ;;
-  *) echo "uso: sh .maestro/rodar-partes.sh principal|desistencia|recusa|responsavel [a-partir-da-parte]"; exit 2 ;;
+  validacoes) partes="voltar-ao-inicio novo-exame-invalido novo-exame termo-sem-assinatura desenho-com-correcoes desistir-e-sair" ;;
+  marcacao) partes="voltar-ao-inicio marcar-exame marcar-paciente" ;;
+  conta) partes="login-invalido reabrir entrar meus-dados trocar-senha recuperar-senha" ;;
+  administrador) partes="cadastro sair configurar-administrador redefinir-senha-medico desativar-medico" ;;
+  *) echo "uso: sh .maestro/rodar-partes.sh principal|desistencia|recusa|responsavel|validacoes|marcacao|conta|administrador [a-partir-da-parte]"; exit 2 ;;
 esac
 inicio="$2"
 
@@ -41,11 +50,13 @@ rodar() {
   echo "PASSOU: $1"
 }
 
-# "entrar" reabre o app, faz o login e segue desde o novo exame, sem recadastrar.
+# "entrar" reabre o app, faz o login e segue da segunda parte em diante (o novo exame,
+# na maioria dos fluxos), sem recadastrar.
 if [ "$inicio" = "entrar" ]; then
   rodar reabrir
   rodar entrar
-  inicio="novo-exame"
+  set -- $partes
+  inicio="$2"
 fi
 
 for parte in $partes; do

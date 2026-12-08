@@ -1,0 +1,46 @@
+# Marca o exame mais recente do paciente como teste e desfaz a marcação (#58).
+# Começa na lista de pacientes e termina na tela do paciente.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- scrollUntilVisible:
+    element: '.*${output.paciente.nome}.*'
+- tapOn: '.*${output.paciente.nome}.*'
+# "Exames" também casa com a coluna EXAMES da lista: o Maestro ignora maiúsculas.
+- extendedWaitUntil:
+    visible: 'Voltar para a lista de pacientes'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Marcar o exame de .*'
+- tapOn:
+    text: 'Marcar o exame de .*'
+    index: 0
+- extendedWaitUntil:
+    visible: 'Marcar este exame\?'
+    timeout: 5000
+- tapOn: 'Teste'
+- runFlow: confirmar-com-senha.yaml
+- scrollUntilVisible:
+    element: 'Marcar exame'
+- tapOn: 'Marcar exame'
+- extendedWaitUntil:
+    visible: '.*marcado como Teste.*'
+    timeout: 180000
+
+- tapOn:
+    text: 'Desfazer a marcação do exame de .*'
+    index: 0
+- extendedWaitUntil:
+    visible: 'Desfazer a marcação\?'
+    timeout: 5000
+- runFlow: confirmar-com-senha.yaml
+- scrollUntilVisible:
+    element: 'Cancelar'
+# O botão da linha do exame também se chama "Desfazer marcação"; o do diálogo fica
+# ao lado do "Cancelar".
+- tapOn:
+    text: 'Desfazer marcação'
+    rightOf: 'Cancelar'
+- extendedWaitUntil:
+    notVisible: '.*marcado como Teste.*'
+    timeout: 180000

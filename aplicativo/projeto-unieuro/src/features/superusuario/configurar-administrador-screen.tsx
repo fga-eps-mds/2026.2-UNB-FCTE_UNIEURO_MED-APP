@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FontFamilies } from '@/constants/theme';
@@ -20,6 +20,7 @@ import { FormField } from '@/features/settings/form-field';
 import { createSettingsStyles } from '@/features/settings/settings.styles';
 import { formatCpfInput } from '@/features/shared/cpf';
 import { MAX_NAME_LENGTH } from '@/features/shared/name';
+import { useVoltarBloqueado } from '@/features/shared/use-voltar-bloqueado';
 import {
   TABLET_JA_CONFIGURADO,
   configurarAdministrador,
@@ -74,11 +75,7 @@ export default function ConfigurarAdministradorScreen({
   }, [repository]);
 
   // Enquanto a conta é criada, o voltar do Android não tira a pessoa da tela.
-  useEffect(() => {
-    if (!enviando) return;
-    const inscricao = BackHandler.addEventListener('hardwareBackPress', () => true);
-    return () => inscricao.remove();
-  }, [enviando]);
+  useVoltarBloqueado(enviando);
 
   const editar =
     (campo: keyof AdministradorInput, mascara?: (texto: string) => string) => (texto: string) => {
@@ -124,136 +121,139 @@ export default function ConfigurarAdministradorScreen({
         </Pressable>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, isWide && styles.contentWide]}
-        keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={styles.title}>
-          Configurar administrador
-        </Text>
+      <AreaDoTeclado>
+        <ScrollView
+          contentContainerStyle={[styles.content, isWide && styles.contentWide]}
+          keyboardShouldPersistTaps="handled">
+          <Text accessibilityRole="header" style={styles.title}>
+            Configurar administrador
+          </Text>
 
-        {estado === 'verificando' && <ActivityIndicator color={theme.primary} />}
+          {estado === 'verificando' && <ActivityIndicator color={theme.primary} />}
 
-        {estado === 'configurado' && !senhaProvisoria && (
-          <View style={styles.card}>
-            <FeedbackMessage kind="info" message={TABLET_JA_CONFIGURADO} />
-            <Pressable
-              accessibilityRole="button"
-              onPress={irAoLogin}
-              style={({ pressed }) => [
-                form.primaryButton,
-                form.standaloneButton,
-                pressed && styles.pressed,
-              ]}>
-              <Text style={form.primaryButtonText}>Ir para o login</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {senhaProvisoria && (
-          <View style={styles.card}>
-            <Text accessibilityRole="header" style={styles.cardTitle}>
-              Administrador criado
-            </Text>
-            <Text style={styles.description}>Senha provisória:</Text>
-            <Text
-              selectable
-              accessibilityLabel={`Senha provisória: ${senhaProvisoria.split('').join(' ')}`}
-              style={[local.senha, { color: theme.text, borderColor: theme.primary }]}>
-              {senhaProvisoria}
-            </Text>
-            <Text style={styles.description}>
-              Anote a senha e entregue ao administrador, em particular. Ela não aparece de novo. No
-              primeiro acesso, ele entra com o e-mail cadastrado e essa senha e cria a senha dele.
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={irAoLogin}
-              style={({ pressed }) => [
-                form.primaryButton,
-                form.standaloneButton,
-                pressed && styles.pressed,
-              ]}>
-              <Text style={form.primaryButtonText}>Ir para o login</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {estado === 'formulario' && !senhaProvisoria && (
-          <>
-            <Text style={form.subtitle}>
-              Cadastre o coordenador da pesquisa, que administra as contas deste tablet e vê os
-              exames de todos. Isso só é feito na primeira configuração. O aplicativo cria uma senha
-              provisória, que ele troca no primeiro acesso.
-            </Text>
+          {estado === 'configurado' && !senhaProvisoria && (
             <View style={styles.card}>
-              <FormField
-                styles={form}
-                label="NOME COMPLETO"
-                autoCapitalize="words"
-                autoComplete="name"
-                maxLength={MAX_NAME_LENGTH}
-                value={valores.name}
-                onChangeText={editar('name')}
-                error={erros.name}
-              />
-              <FormField
-                styles={form}
-                label="E-MAIL"
-                autoComplete="email"
-                keyboardType="email-address"
-                value={valores.email}
-                onChangeText={editar('email')}
-                error={erros.email}
-              />
-              <View style={form.row}>
-                <FormField
-                  styles={form}
-                  label="CRM"
-                  containerStyle={form.rowItem}
-                  placeholder="12345/DF"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  maxLength={20}
-                  value={valores.crm}
-                  onChangeText={editar('crm')}
-                  error={erros.crm}
-                />
-                <FormField
-                  styles={form}
-                  label="CPF"
-                  containerStyle={form.rowItem}
-                  placeholder="000.000.000-00"
-                  keyboardType="numeric"
-                  autoComplete="off"
-                  maxLength={14}
-                  value={valores.cpf}
-                  onChangeText={editar('cpf', formatCpfInput)}
-                  error={erros.cpf}
-                />
-              </View>
-              <View style={form.actions}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Criar administrador"
-                  accessibilityState={{ busy: enviando, disabled: enviando }}
-                  disabled={enviando}
-                  onPress={criar}
-                  style={({ pressed }) => [
-                    form.primaryButton,
-                    (pressed || enviando) && styles.pressed,
-                  ]}>
-                  {enviando ? (
-                    <ActivityIndicator color={theme.onPrimary} />
-                  ) : (
-                    <Text style={form.primaryButtonText}>Criar administrador</Text>
-                  )}
-                </Pressable>
-              </View>
-              {falha && <FeedbackMessage kind="error" message={falha} />}
+              <FeedbackMessage kind="info" message={TABLET_JA_CONFIGURADO} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={irAoLogin}
+                style={({ pressed }) => [
+                  form.primaryButton,
+                  form.standaloneButton,
+                  pressed && styles.pressed,
+                ]}>
+                <Text style={form.primaryButtonText}>Ir para o login</Text>
+              </Pressable>
             </View>
-          </>
-        )}
-      </ScrollView>
+          )}
+
+          {senhaProvisoria && (
+            <View style={styles.card}>
+              <Text accessibilityRole="header" style={styles.cardTitle}>
+                Administrador criado
+              </Text>
+              <Text style={styles.description}>Senha provisória:</Text>
+              <Text
+                selectable
+                accessibilityLabel={`Senha provisória: ${senhaProvisoria.split('').join(' ')}`}
+                style={[local.senha, { color: theme.text, borderColor: theme.primary }]}>
+                {senhaProvisoria}
+              </Text>
+              <Text style={styles.description}>
+                Anote a senha e entregue ao administrador, em particular. Ela não aparece de novo.
+                No primeiro acesso, ele entra com o e-mail cadastrado e essa senha e cria a senha
+                dele.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={irAoLogin}
+                style={({ pressed }) => [
+                  form.primaryButton,
+                  form.standaloneButton,
+                  pressed && styles.pressed,
+                ]}>
+                <Text style={form.primaryButtonText}>Ir para o login</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {estado === 'formulario' && !senhaProvisoria && (
+            <>
+              <Text style={form.subtitle}>
+                Cadastre o coordenador da pesquisa, que administra as contas deste tablet e vê os
+                exames de todos. Isso só é feito na primeira configuração. O aplicativo cria uma
+                senha provisória, que ele troca no primeiro acesso.
+              </Text>
+              <View style={styles.card}>
+                <FormField
+                  styles={form}
+                  label="NOME COMPLETO"
+                  autoCapitalize="words"
+                  autoComplete="name"
+                  maxLength={MAX_NAME_LENGTH}
+                  value={valores.name}
+                  onChangeText={editar('name')}
+                  error={erros.name}
+                />
+                <FormField
+                  styles={form}
+                  label="E-MAIL"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  value={valores.email}
+                  onChangeText={editar('email')}
+                  error={erros.email}
+                />
+                <View style={form.row}>
+                  <FormField
+                    styles={form}
+                    label="CRM"
+                    containerStyle={form.rowItem}
+                    placeholder="12345/DF"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    maxLength={20}
+                    value={valores.crm}
+                    onChangeText={editar('crm')}
+                    error={erros.crm}
+                  />
+                  <FormField
+                    styles={form}
+                    label="CPF"
+                    containerStyle={form.rowItem}
+                    placeholder="000.000.000-00"
+                    keyboardType="numeric"
+                    autoComplete="off"
+                    maxLength={14}
+                    value={valores.cpf}
+                    onChangeText={editar('cpf', formatCpfInput)}
+                    error={erros.cpf}
+                  />
+                </View>
+                <View style={form.actions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Criar administrador"
+                    accessibilityState={{ busy: enviando, disabled: enviando }}
+                    disabled={enviando}
+                    onPress={criar}
+                    style={({ pressed }) => [
+                      form.primaryButton,
+                      (pressed || enviando) && styles.pressed,
+                    ]}>
+                    {enviando ? (
+                      <ActivityIndicator color={theme.onPrimary} />
+                    ) : (
+                      <Text style={form.primaryButtonText}>Criar administrador</Text>
+                    )}
+                  </Pressable>
+                </View>
+                {falha && <FeedbackMessage kind="error" message={falha} />}
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }

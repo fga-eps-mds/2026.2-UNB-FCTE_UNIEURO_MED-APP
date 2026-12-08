@@ -1,11 +1,20 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 
 import { BrandPalette, FontFamilies, type ThemeColors } from '@/constants/theme';
+import { DIGITOS_VAZIOS } from '@/features/avaliacao/confirmacao-profissional';
 import {
   ESCOLHA_O_TIPO,
   ROTULO_MARCACAO,
-  SENHA_VAZIA,
   TIPOS_MARCACAO,
   type ResultadoMarcacao,
   type TipoMarcacao,
@@ -30,8 +39,8 @@ type MarcarPacienteDialogProps = {
   pedido: MarcacaoPacientePedida;
   /** Nome do paciente exibido no texto de confirmação. */
   paciente: string;
-  /** Grava a marcação ou a desfaz. Só devolve `feito` depois de conferir a senha. */
-  onConfirm: (tipo: TipoMarcacao | null, senha: string) => Promise<ResultadoMarcacao>;
+  /** Grava ou desfaz a marcação depois de conferir os dígitos do CPF. */
+  onConfirm: (tipo: TipoMarcacao | null, digitosCpf: string) => Promise<ResultadoMarcacao>;
   onCancel: () => void;
   /**
    * A marcação do paciente já tinha mudado (outro pedido marcou ou desfez antes). O
@@ -95,7 +104,7 @@ export function MarcarPacienteDialog({
   const form = useMemo(() => createAccountFormStyles(theme), [theme]);
   const opcao = useMemo(() => createOpcaoStyles(theme), [theme]);
   const [tipo, setTipo] = useState<TipoMarcacao | null>(null);
-  const [senha, setSenha] = useState('');
+  const [digitosCpf, setDigitosCpf] = useState('');
   const [erro, setErro] = useState<string>();
   const [gravando, setGravando] = useState(false);
 
@@ -105,7 +114,7 @@ export function MarcarPacienteDialog({
   /** Restaura o estado interno ao fechar ou concluir a confirmação. */
   function limpar() {
     setTipo(null);
-    setSenha('');
+    setDigitosCpf('');
     setErro(undefined);
   }
 
@@ -116,21 +125,21 @@ export function MarcarPacienteDialog({
     onCancel();
   }
 
-  /** Valida tipo/senha e delega a gravação transacional para a regra de negócio. */
+  /** Valida o tipo e os dígitos do CPF e delega a gravação transacional para a regra de negócio. */
   async function confirmar() {
     if (gravando) return;
     if (marcar && tipo === null) {
       setErro(ESCOLHA_O_TIPO);
       return;
     }
-    if (senha.length === 0) {
-      setErro(SENHA_VAZIA);
+    if (digitosCpf.length === 0) {
+      setErro(DIGITOS_VAZIOS);
       return;
     }
     setGravando(true);
     setErro(undefined);
     try {
-      const resultado = await onConfirm(marcar ? tipo : null, senha);
+      const resultado = await onConfirm(marcar ? tipo : null, digitosCpf);
       if (!resultado.feito) {
         if (resultado.desatualizado) {
           limpar();
@@ -157,87 +166,101 @@ export function MarcarPacienteDialog({
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={cancelar}>
-      <View style={form.backdrop}>
-        <View style={form.dialog} accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={form.dialogTitle}>
-            {marcar ? 'Marcar este paciente?' : 'Desfazer a marcação do paciente?'}
-          </Text>
-          <Text style={form.dialogText}>
-            {marcar
-              ? `Os exames que você aplicou em ${paciente} recebem a marcação. Nada é apagado: o paciente e os exames continuam no tablet, e a exportação mostra a marcação.`
-              : `Os exames que você aplicou em ${paciente} deixam de ser ${rotuloAtual} e voltam a contar como exames da pesquisa.`}
-          </Text>
+      <AreaDoTeclado>
+        <View style={form.backdrop}>
+          <View style={[form.dialog, form.dialogRolavel]} accessibilityViewIsModal>
+            <ScrollView
+              contentContainerStyle={form.dialogConteudo}
+              keyboardShouldPersistTaps="handled">
+              <Text accessibilityRole="header" style={form.dialogTitle}>
+                {marcar ? 'Marcar este paciente?' : 'Desfazer a marcação do paciente?'}
+              </Text>
+              <Text style={form.dialogText}>
+                {marcar
+                  ? `Os exames que você aplicou em ${paciente} recebem a marcação. Nada é apagado: o paciente e os exames continuam no tablet, e a exportação mostra a marcação.`
+                  : `Os exames que você aplicou em ${paciente} deixam de ser ${rotuloAtual} e voltam a contar como exames da pesquisa.`}
+              </Text>
 
-          {/* Escolha do tipo ("Teste" ou "Material de ensino") só aparece ao marcar. */}
-          {marcar && (
-            <View style={opcao.grupo}>
-              <Text style={form.label}>MARCAR COMO</Text>
-              <View accessibilityRole="radiogroup" style={opcao.opcoes}>
-                {TIPOS_MARCACAO.map(({ id, rotulo }) => {
-                  const escolhido = tipo === id;
-                  return (
-                    <Pressable
-                      key={id}
-                      accessibilityRole="radio"
-                      accessibilityLabel={rotulo}
-                      accessibilityState={{ checked: escolhido }}
-                      onPress={() => {
-                        setTipo(id);
-                        setErro(undefined);
-                      }}
-                      style={[opcao.opcao, escolhido && opcao.opcaoEscolhida]}>
-                      <View style={[opcao.radio, escolhido && opcao.radioEscolhido]}>
-                        {escolhido && <View style={opcao.ponto} />}
-                      </View>
-                      <Text style={[opcao.texto, escolhido && opcao.textoEscolhido]}>{rotulo}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-
-          {/* Confirmação pela própria senha do médico antes de gravar a marcação. */}
-          <FormField
-            styles={form}
-            label="CONFIRME COM A SUA SENHA"
-            secureTextEntry
-            autoComplete="current-password"
-            value={senha}
-            onChangeText={(texto: string) => {
-              setSenha(texto);
-              setErro(undefined);
-            }}
-            error={erro}
-          />
-          <Text style={form.hint}>
-            {marcar
-              ? 'A marcação fica registrada com o tipo, a data, a hora e o profissional. Exames de outros médicos não mudam.'
-              : 'O aplicativo registra quem desfez a marcação, com a data e a hora.'}
-          </Text>
-          <View style={form.actions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={cancelar}
-              style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
-              <Text style={form.secondaryButtonText}>Cancelar</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={botao}
-              accessibilityState={{ busy: gravando, disabled: gravando }}
-              disabled={gravando}
-              onPress={confirmar}
-              style={({ pressed }) => [form.primaryButton, (pressed || gravando) && form.disabled]}>
-              {gravando ? (
-                <ActivityIndicator color={theme.onPrimary} />
-              ) : (
-                <Text style={form.primaryButtonText}>{botao}</Text>
+              {/* Escolha do tipo ("Teste" ou "Material de ensino") só aparece ao marcar. */}
+              {marcar && (
+                <View style={opcao.grupo}>
+                  <Text style={form.label}>MARCAR COMO</Text>
+                  <View accessibilityRole="radiogroup" style={opcao.opcoes}>
+                    {TIPOS_MARCACAO.map(({ id, rotulo }) => {
+                      const escolhido = tipo === id;
+                      return (
+                        <Pressable
+                          key={id}
+                          accessibilityRole="radio"
+                          accessibilityLabel={rotulo}
+                          accessibilityState={{ checked: escolhido }}
+                          onPress={() => {
+                            setTipo(id);
+                            setErro(undefined);
+                          }}
+                          style={[opcao.opcao, escolhido && opcao.opcaoEscolhida]}>
+                          <View style={[opcao.radio, escolhido && opcao.radioEscolhido]}>
+                            {escolhido && <View style={opcao.ponto} />}
+                          </View>
+                          <Text style={[opcao.texto, escolhido && opcao.textoEscolhido]}>
+                            {rotulo}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
               )}
-            </Pressable>
+
+              {/* Confirmação pelos 4 primeiros dígitos do CPF do médico antes de gravar (#175). */}
+              <FormField
+                styles={form}
+                label="QUATRO PRIMEIROS DÍGITOS DO SEU CPF"
+                secureTextEntry
+                autoComplete="off"
+                inputMode="numeric"
+                keyboardType="number-pad"
+                maxLength={4}
+                value={digitosCpf}
+                onChangeText={(texto: string) => {
+                  setDigitosCpf(texto.replace(/\D/g, '').slice(0, 4));
+                  setErro(undefined);
+                }}
+                error={erro}
+              />
+              <Text style={form.hint}>
+                {marcar
+                  ? 'A marcação fica registrada com o tipo, a data, a hora e o profissional. Exames de outros médicos não mudam.'
+                  : 'O aplicativo registra quem desfez a marcação, com a data e a hora.'}
+              </Text>
+              <View style={form.actions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={cancelar}
+                  style={({ pressed }) => [form.secondaryButton, pressed && form.disabled]}>
+                  <Text style={form.secondaryButtonText}>Cancelar</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={botao}
+                  accessibilityState={{ busy: gravando, disabled: gravando }}
+                  disabled={gravando}
+                  onPress={confirmar}
+                  style={({ pressed }) => [
+                    form.primaryButton,
+                    (pressed || gravando) && form.disabled,
+                  ]}>
+                  {gravando ? (
+                    <ActivityIndicator color={theme.onPrimary} />
+                  ) : (
+                    <Text style={form.primaryButtonText}>{botao}</Text>
+                  )}
+                </Pressable>
+              </View>
+            </ScrollView>
           </View>
         </View>
-      </View>
+      </AreaDoTeclado>
     </Modal>
   );
 }

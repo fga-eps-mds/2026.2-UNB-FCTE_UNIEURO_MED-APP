@@ -1,0 +1,21 @@
+# Preenche a confirmação dos diálogos de marcação, que pedem os quatro primeiros dígitos
+# do CPF: o do exame desde o #175 e o do paciente desde o #181. Antes do #181, o do paciente
+# pedia a senha, e o primeiro passo cobre essa versão. Preenche o campo que estiver na tela
+# e fecha o teclado (preencher-campo-no-dialogo.yaml).
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- runFlow:
+    when:
+      visible: 'CONFIRME COM A SUA SENHA'
+    file: preencher-campo-no-dialogo.yaml
+    env:
+      CAMPO: 'CONFIRME COM A SUA SENHA'
+      VALOR: ${output.medico.senha}
+- runFlow:
+    when:
+      visible: 'QUATRO PRIMEIROS D.GITOS.*'
+    file: preencher-campo-no-dialogo.yaml
+    env:
+      CAMPO: 'QUATRO PRIMEIROS D.GITOS.*'
+      VALOR: ${output.medico.digitosCpf}

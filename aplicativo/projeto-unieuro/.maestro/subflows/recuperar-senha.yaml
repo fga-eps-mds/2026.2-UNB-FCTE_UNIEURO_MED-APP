@@ -1,0 +1,52 @@
+# "Esqueci minha senha" com o CRM errado e depois com os dados certos (TF-62, TF-63,
+# TF-64). Volta à senha de sempre e entra com ela.
+# Cinco tentativas erradas bloqueiam a recuperação por 15 minutos: cada rodada gasta uma.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
+- scrollUntilVisible:
+    element: 'ESQUECI MINHA SENHA'
+- tapOn: 'ESQUECI MINHA SENHA'
+- extendedWaitUntil:
+    visible: 'Criar uma nova senha'
+    timeout: 15000
+
+- runFlow:
+    file: preencher-recuperacao.yaml
+    env:
+      CRM: '99999/DF'
+- extendedWaitUntil:
+    visible: 'Não foi possível confirmar a sua identidade\..*'
+    timeout: 180000
+
+# Os campos continuam preenchidos depois do erro, e apagar pelo Maestro deixa sobras.
+# Volta ao login e abre a recuperação de novo, com os campos vazios.
+- tapOn: 'Voltar para o login'
+- runFlow: reabrir.yaml
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
+- scrollUntilVisible:
+    element: 'ESQUECI MINHA SENHA'
+- tapOn: 'ESQUECI MINHA SENHA'
+- extendedWaitUntil:
+    visible: 'Criar uma nova senha'
+    timeout: 15000
+- runFlow:
+    file: preencher-recuperacao.yaml
+    env:
+      CRM: ${output.medico.crm}
+- extendedWaitUntil:
+    visible: 'Senha alterada\. Entre com sua nova senha\.'
+    timeout: 180000
+- tapOn: 'Voltar para o login'
+# entrar.yaml digita em campos vazios: reabrir o app garante o login limpo.
+- runFlow: reabrir.yaml
+- runFlow: entrar.yaml

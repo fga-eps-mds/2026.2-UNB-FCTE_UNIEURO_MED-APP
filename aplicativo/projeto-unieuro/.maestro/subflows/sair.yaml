@@ -1,0 +1,7 @@
+# Sai pelo botão do início e espera o login.
+appId: com.hgaldino05.projetounieuro
+---
+- tapOn: 'Sair'
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 15000

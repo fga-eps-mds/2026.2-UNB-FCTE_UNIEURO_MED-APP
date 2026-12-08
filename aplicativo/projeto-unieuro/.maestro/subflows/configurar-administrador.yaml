@@ -1,0 +1,86 @@
+# Primeira configuração do tablet: cria o administrador, guarda a senha provisória e
+# faz o primeiro acesso dele, que troca a senha e volta ao login (#119). Fica numa parte só porque a
+# senha provisória vive só enquanto esta execução do Maestro roda.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 60000
+- runFlow: recusar-salvar-senha.yaml
+- scrollUntilVisible:
+    element: 'CONFIGURAR ADMINISTRADOR'
+- tapOn: 'CONFIGURAR ADMINISTRADOR'
+- extendedWaitUntil:
+    visible: 'Configurar administrador'
+    timeout: 15000
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOME COMPLETO'
+      VALOR: ${output.admin.nome}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'E-MAIL'
+      VALOR: ${output.admin.email}
+- hideKeyboard
+- scrollUntilVisible:
+    element: '12345/DF'
+- tapOn: '12345/DF'
+- inputText: ${output.admin.crm}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "000\\.000\\.000-00"
+- tapOn: "000\\.000\\.000-00"
+- inputText: ${output.admin.cpf}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Criar administrador'
+- tapOn: 'Criar administrador'
+- extendedWaitUntil:
+    visible: 'Administrador criado'
+    timeout: 180000
+
+# A senha aparece no texto; a descrição para o leitor de tela a soletra com espaços.
+# Qualquer um dos dois que o Maestro copiar vira a senha limpa.
+- copyTextFrom:
+    text: 'Senha provisória: .+'
+- evalScript: "${output.senhaProvisoria = maestro.copiedText.replace(/^Senha provis.ria: /, '').replace(/ /g, '')}"
+- tapOn: 'Ir para o login'
+
+- runFlow:
+    file: tentar-entrar.yaml
+    env:
+      EMAIL: ${output.admin.email}
+      SENHA: ${output.senhaProvisoria}
+- extendedWaitUntil:
+    visible: 'Crie a sua senha'
+    timeout: 180000
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'SENHA PROVISÓRIA'
+      VALOR: ${output.senhaProvisoria}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'NOVA SENHA'
+      VALOR: ${output.admin.senha}
+- hideKeyboard
+- runFlow:
+    file: preencher-campo.yaml
+    env:
+      CAMPO: 'CONFIRMAR NOVA SENHA'
+      VALOR: ${output.admin.senha}
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Salvar e continuar'
+- tapOn: 'Salvar e continuar'
+# Depois de criar a senha, o app volta ao login, e o administrador entra com a senha nova.
+- extendedWaitUntil:
+    visible: 'MNEMA'
+    timeout: 180000
+- runFlow: entrar-como-admin.yaml

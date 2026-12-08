@@ -1,0 +1,12 @@
+# Marcação de exame e de paciente como teste ou material de ensino (#58).
+# O exame marcado é uma recusa do termo, que é o jeito mais curto de criar um exame.
+# ATENÇÃO: apaga todos os dados do app no aparelho.
+appId: com.hgaldino05.projetounieuro
+name: Marcação
+---
+- runFlow: subflows/cadastro-e-login.yaml
+- runFlow: subflows/novo-exame.yaml
+- runFlow: subflows/recusa.yaml
+- runFlow: subflows/voltar-ao-inicio.yaml
+- runFlow: subflows/marcar-exame.yaml
+- runFlow: subflows/marcar-paciente.yaml

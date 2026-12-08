@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AreaDoTeclado } from '@/features/shared/area-do-teclado';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -85,64 +86,77 @@ export default function TelaFinalScreen({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {AGRADECIMENTO}
-        </Text>
-        <Text style={styles.body}>{ORIENTACAO}</Text>
+      <AreaDoTeclado>
+        {/* Rola para o campo e o "Confirmar" ficarem alcançáveis com o teclado aberto,
+            na horizontal e com letras maiores (#177). */}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          style={styles.rolagem}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {AGRADECIMENTO}
+          </Text>
+          <Text style={styles.body}>{ORIENTACAO}</Text>
 
-        {!confirmando ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setConfirmando(true)}
-            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
-            <Text style={styles.secondaryText}>{BOTAO_PROFISSIONAL}</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.card}>
-            <Text style={styles.label} nativeID="cpf-profissional">
-              Quatro primeiros dígitos do CPF
-            </Text>
-            <TextInput
-              accessibilityLabel="Quatro primeiros dígitos do CPF"
-              accessibilityLabelledBy="cpf-profissional"
-              autoFocus
-              inputMode="numeric"
-              keyboardType="number-pad"
-              maxLength={4}
-              onChangeText={(texto) => {
-                setDigitos(texto.replace(/\D/g, '').slice(0, 4));
-                setErro(null);
-              }}
-              onSubmitEditing={confirmar}
-              secureTextEntry
-              style={styles.input}
-              value={digitos}
-            />
-            {erro && <FeedbackMessage kind="error" message={erro} />}
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={cancelar}
-                style={({ pressed }) => [
-                  styles.secondary,
-                  styles.action,
-                  pressed && styles.pressed,
-                ]}>
-                <Text style={styles.secondaryText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: conferindo, disabled: conferindo }}
-                disabled={conferindo}
-                onPress={confirmar}
-                style={({ pressed }) => [styles.primary, styles.action, pressed && styles.pressed]}>
-                <Text style={styles.primaryText}>{conferindo ? 'Conferindo...' : 'Confirmar'}</Text>
-              </Pressable>
+          {!confirmando ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setConfirmando(true)}
+              style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+              <Text style={styles.secondaryText}>{BOTAO_PROFISSIONAL}</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.card}>
+              <Text style={styles.label} nativeID="cpf-profissional">
+                Quatro primeiros dígitos do CPF
+              </Text>
+              <TextInput
+                accessibilityLabel="Quatro primeiros dígitos do CPF"
+                accessibilityLabelledBy="cpf-profissional"
+                autoFocus
+                inputMode="numeric"
+                keyboardType="number-pad"
+                maxLength={4}
+                onChangeText={(texto) => {
+                  setDigitos(texto.replace(/\D/g, '').slice(0, 4));
+                  setErro(null);
+                }}
+                onSubmitEditing={confirmar}
+                secureTextEntry
+                style={styles.input}
+                value={digitos}
+              />
+              {erro && <FeedbackMessage kind="error" message={erro} />}
+              <View style={styles.actions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={cancelar}
+                  style={({ pressed }) => [
+                    styles.secondary,
+                    styles.action,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={styles.secondaryText}>Cancelar</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ busy: conferindo, disabled: conferindo }}
+                  disabled={conferindo}
+                  onPress={confirmar}
+                  style={({ pressed }) => [
+                    styles.primary,
+                    styles.action,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={styles.primaryText}>
+                    {conferindo ? 'Conferindo...' : 'Confirmar'}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        )}
-      </View>
+          )}
+        </ScrollView>
+      </AreaDoTeclado>
     </SafeAreaView>
   );
 }
@@ -159,9 +173,12 @@ function createStyles(colors: CoresDoPaciente) {
 
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.fundoAcolhedor },
+    rolagem: { flex: 1 },
+    // Cresce até a altura da tela para centralizar; com o teclado aberto, passa dela e rola.
     content: {
-      flex: 1,
+      flexGrow: 1,
       alignSelf: 'center',
+      paddingVertical: 24,
       justifyContent: 'center',
       width: '100%',
       maxWidth: 720,

@@ -1,0 +1,16 @@
+# Reabre o app, entra como administrador e abre a área do superusuário.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- runFlow:
+    file: tentar-entrar.yaml
+    env:
+      EMAIL: ${output.admin.email}
+      SENHA: ${output.admin.senha}
+- extendedWaitUntil:
+    visible: 'Todos os pacientes'
+    timeout: 180000
+- tapOn: 'Área do superusuário'
+- extendedWaitUntil:
+    visible: 'Gerencie as contas dos médicos.*'
+    timeout: 15000

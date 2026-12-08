@@ -9,6 +9,9 @@ output.medico = {
   cpf: '52998224725',
   digitosCpf: '5299',
   senha: 'senha-e2e-123',
+  // Usados pelos fluxos de conta e de administrador, que voltam à senha de cima.
+  senhaNova: 'senha-nova-456',
+  nomeEditado: 'Medica Teste Editada',
 };
 
 output.paciente = {
@@ -21,4 +24,21 @@ output.paciente = {
 // Responsável legal que assina pelo paciente.
 output.responsavel = {
   cpf: '12345678909',
+};
+
+// Coordenador da pesquisa, criado na configuração do tablet.
+output.admin = {
+  nome: 'Admin Teste',
+  email: 'admin@med.test',
+  crm: '54321/DF',
+  cpf: '39053344705',
+  senha: 'senha-adm-789',
+};
+
+// Valores que a validação do novo exame recusa.
+output.invalido = {
+  cpf: '11144477700',
+  nascimento: '31022020',
+  senha: 'senha-errada-000',
+  digitosCpf: '0000',
 };

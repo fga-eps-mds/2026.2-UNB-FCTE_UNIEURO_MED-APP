@@ -1,0 +1,44 @@
+# Marca todos os exames do paciente como material de ensino e desfaz (#58).
+# Começa e termina na tela do paciente.
+appId: com.hgaldino05.projetounieuro
+---
+- runScript: ../scripts/dados.js
+- runFlow:
+    when:
+      notVisible: 'Voltar para a lista de pacientes'
+    commands:
+      - scrollUntilVisible:
+          element: '.*${output.paciente.nome}.*'
+      - tapOn: '.*${output.paciente.nome}.*'
+- extendedWaitUntil:
+    visible: 'Voltar para a lista de pacientes'
+    timeout: 15000
+- tapOn: 'Marcar paciente como teste ou material de ensino'
+- extendedWaitUntil:
+    visible: 'Marcar este paciente\?'
+    timeout: 5000
+- tapOn: 'Material de ensino'
+- runFlow: confirmar-com-senha.yaml
+- scrollUntilVisible:
+    element: 'Confirmar marcação'
+- tapOn: 'Confirmar marcação'
+- extendedWaitUntil:
+    visible: 'Marcação aplicada aos seus exames deste paciente\.'
+    timeout: 180000
+- assertVisible: '.*marcado como Material de ensino.*'
+
+- tapOn: 'Desfazer marcação do paciente'
+- extendedWaitUntil:
+    visible: 'Desfazer a marcação do paciente\?'
+    timeout: 5000
+- runFlow: confirmar-com-senha.yaml
+- scrollUntilVisible:
+    element: 'Cancelar'
+- tapOn:
+    text: 'Desfazer marcação'
+    rightOf: 'Cancelar'
+- extendedWaitUntil:
+    visible: 'Marcação removida dos seus exames deste paciente\.'
+    timeout: 180000
+- assertNotVisible: '.*marcado como.*'
+- runFlow: voltar-ao-inicio.yaml

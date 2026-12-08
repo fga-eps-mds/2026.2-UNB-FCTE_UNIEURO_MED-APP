@@ -1,0 +1,56 @@
+# Tarefa 1 com as correções do desenho: "Confirmar" sem traço não avança (TF-39),
+# "Desfazer" tira o traço (TF-43) e "Apagar tudo" limpa o quadro (TF-44).
+appId: com.hgaldino05.projetounieuro
+---
+- extendedWaitUntil:
+    visible: 'Tarefa 1 de 3'
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: 'Confirmar'
+    commands:
+      - scrollUntilVisible:
+          element: 'Começar'
+      - tapOn: 'Começar'
+
+# Quadro vazio: o "Confirmar" não faz nada.
+- tapOn: 'Confirmar'
+- waitForAnimationToEnd
+- assertVisible: 'Área de desenho: .*'
+- assertNotVisible: 'Tarefa 2 de 3'
+
+# Um traço desfeito deixa o quadro vazio de novo.
+- swipe:
+    from: 'Área de desenho: .*'
+    direction: RIGHT
+- tapOn: 'Desfazer'
+- tapOn: 'Confirmar'
+- waitForAnimationToEnd
+- assertVisible: 'Área de desenho: .*'
+- assertNotVisible: 'Tarefa 2 de 3'
+
+# Dois traços apagados de uma vez, com a confirmação do diálogo.
+- swipe:
+    from: 'Área de desenho: .*'
+    direction: RIGHT
+- swipe:
+    from: 'Área de desenho: .*'
+    direction: RIGHT
+- tapOn: 'Apagar tudo'
+- extendedWaitUntil:
+    visible: 'Apagar o desenho\?'
+    timeout: 5000
+- tapOn: 'Apagar'
+- tapOn: 'Confirmar'
+- waitForAnimationToEnd
+- assertVisible: 'Área de desenho: .*'
+- assertNotVisible: 'Tarefa 2 de 3'
+
+# Agora sim: desenha e confirma.
+- swipe:
+    from: 'Área de desenho: .*'
+    direction: RIGHT
+- tapOn: 'Confirmar'
+- extendedWaitUntil:
+    visible: 'Tarefa 2 de 3'
+    timeout: 15000

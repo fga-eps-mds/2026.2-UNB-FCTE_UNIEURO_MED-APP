@@ -1,0 +1,12 @@
+# Validações do exame (TF-29, TF-31, TF-39, TF-43, TF-44) e volta do profissional
+# depois da desistência, com dígitos errados e certos (TF-50, TF-51).
+# ATENÇÃO: apaga todos os dados do app no aparelho.
+appId: com.hgaldino05.projetounieuro
+name: Validações do exame
+---
+- runFlow: subflows/cadastro-e-login.yaml
+- runFlow: subflows/novo-exame-invalido.yaml
+- runFlow: subflows/novo-exame.yaml
+- runFlow: subflows/termo-sem-assinatura.yaml
+- runFlow: subflows/desenho-com-correcoes.yaml
+- runFlow: subflows/desistir-e-sair.yaml

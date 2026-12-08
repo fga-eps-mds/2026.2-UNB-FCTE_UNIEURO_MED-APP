@@ -53,12 +53,12 @@ export type PatientMarking = {
     patientId: number,
     professional: SessionProfessional,
     type: TipoMarcacao | null,
-    password: string,
+    cpfDigits: string,
   ) => Promise<ResultadoMarcacao>;
   unmark: (
     patientId: number,
     professional: SessionProfessional,
-    password: string,
+    cpfDigits: string,
   ) => Promise<ResultadoMarcacao>;
   onChanged: () => void;
 };
@@ -94,12 +94,12 @@ export type ExamMarking = {
     examId: number,
     professional: SessionProfessional,
     type: TipoMarcacao | null,
-    password: string,
+    cpfDigits: string,
   ) => Promise<ResultadoMarcacao>;
   unmark: (
     examId: number,
     professional: SessionProfessional,
-    password: string,
+    cpfDigits: string,
   ) => Promise<ResultadoMarcacao>;
   /** Lê o paciente de novo, para a lista mostrar a marcação gravada. */
   onChanged: () => void;
@@ -302,11 +302,11 @@ export default function PatientDetailScreen({
           visible
           pedido={patientMarkingRequest}
           paciente={patient.name}
-          onConfirm={async (type, password) => {
+          onConfirm={async (type, cpfDigits) => {
             const result =
               patientMarkingRequest.acao === 'marcar'
-                ? await patientMarking.mark(patient.id, professional, type, password)
-                : await patientMarking.unmark(patient.id, professional, password);
+                ? await patientMarking.mark(patient.id, professional, type, cpfDigits)
+                : await patientMarking.unmark(patient.id, professional, cpfDigits);
             return result;
           }}
           onCancel={() => setPatientMarkingRequest(null)}
@@ -334,11 +334,11 @@ export default function PatientDetailScreen({
           visible
           pedido={markingRequest.request}
           quando={formatDateTime(markingRequest.exam.startedAt)}
-          onConfirm={async (type, password) => {
+          onConfirm={async (type, cpfDigits) => {
             const result =
               markingRequest.request.acao === 'marcar'
-                ? await marking.mark(markingRequest.exam.id, professional, type, password)
-                : await marking.unmark(markingRequest.exam.id, professional, password);
+                ? await marking.mark(markingRequest.exam.id, professional, type, cpfDigits)
+                : await marking.unmark(markingRequest.exam.id, professional, cpfDigits);
             // O exame já tinha mudado: relê o paciente para o botão da linha ficar certo.
             if (!result.feito && result.desatualizado) marking.onChanged();
             return result;

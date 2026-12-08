@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { BackHandler, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import type { ProfessionalRepository } from '@/features/auth/registration';
@@ -292,5 +292,35 @@ describe('RegisterScreen', () => {
     render(<RegisterScreen />);
 
     expect(screen.getByLabelText('NOME COMPLETO')).toHaveProp('maxLength', MAX_NAME_LENGTH);
+  });
+
+  it('Cenário da #166: enquanto a conta é gravada, não dá para sair do cadastro', async () => {
+    const remover = jest.fn();
+    const inscrever = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation(() => ({ remove: remover }));
+    let liberar = () => {};
+    const repositorio = criarRepositorio({
+      insert: jest.fn(() => new Promise<void>((resolve) => (liberar = resolve))),
+    });
+    const user = userEvent.setup();
+    render(<RegisterScreen repository={repositorio} />);
+
+    await preencherFormulario(user);
+    await user.press(screen.getByRole('button', { name: 'CRIAR CONTA' }));
+    await waitFor(() => expect(repositorio.insert).toHaveBeenCalled());
+
+    const entrar = screen.getByRole('button', { name: 'Já tenho conta? ENTRAR' });
+    expect(entrar).toBeDisabled();
+    fireEvent.press(entrar);
+    const [, aoVoltar] = inscrever.mock.calls[inscrever.mock.calls.length - 1];
+    expect(aoVoltar({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
+    expect(useRouter().replace).not.toHaveBeenCalled();
+
+    await act(async () => liberar());
+    expect(await screen.findByText(/Conta criada/)).toBeOnTheScreen();
+    // Gravada a conta, o voltar do Android volta a funcionar.
+    expect(remover).toHaveBeenCalled();
+    inscrever.mockRestore();
   });
 });
